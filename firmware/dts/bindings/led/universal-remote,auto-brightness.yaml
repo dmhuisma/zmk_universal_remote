@@ -1,0 +1,95 @@
+description: |
+  The screen backlight, a PWM, dimmed in dim light (src/auto_brightness.c).
+
+  An LED device for ZMK's backlight (chosen zmk,backlight). The brightness
+  ZMK sets, the one chosen on the More screen, is the brightest the screen
+  gets. As an ambient light sensor reads less light, the screen is dimmed
+  down to floor-percent of it in the dark.
+
+  Brightness here is perceived brightness, which goes as PWM duty to the
+  power 1/2.5 (src/brightness.c), so floor-percent = <35> looks 35% as
+  bright and is 7% of the duty.
+
+  The dimming only runs with CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS;
+  without it the backlight is driven at ZMK's brightness.
+
+  Example:
+
+    auto_brightness: auto_brightness {
+        compatible = "universal-remote,auto-brightness";
+        sensor = <&ambient_light>;
+        floor-percent = <35>;
+
+        auto_brightness_led {
+            pwms = <&pwm0 0 PWM_MSEC(1) PWM_POLARITY_INVERTED>;
+        };
+    };
+
+compatible: "universal-remote,auto-brightness"
+
+include: base.yaml
+
+properties:
+  sensor:
+    type: phandle
+    required: true
+    description: |
+      The ambient light sensor, read through SENSOR_CHAN_LIGHT in lux. Give
+      it zephyr,deferred-init: the dimmer starts it from its own thread,
+      after the sensor's supply has settled, so its start-up wait doesn't
+      hold up boot.
+
+  floor-percent:
+    type: int
+    default: 35
+    description: |
+      How bright the screen looks in the dark, at or below dark-lux, as a
+      percentage of the set brightness. 100 turns the dimming off. The
+      backlight never goes under 1% duty, the lowest brightness step, unless
+      the set brightness is already lower.
+
+  dark-lux:
+    type: int
+    default: 3
+    description: |
+      At or below this, in lux, the screen is at floor-percent. At least 1.
+
+  bright-lux:
+    type: int
+    default: 250
+    description: |
+      At or above this, in lux, the screen is at the set brightness. Between
+      dark-lux and bright-lux the brightness follows the logarithm of the
+      light, as the eye does.
+
+  sample-interval-ms:
+    type: int
+    default: 1000
+    description: |
+      How often the sensor is read while the backlight is on. Keep it longer
+      than the sensor's measurement rate (500 ms for the LTR-329 by default),
+      or a read finds no new data.
+
+  brighten-ms:
+    type: int
+    default: 1000
+    description: |
+      How long the screen takes to brighten from floor-percent to the set
+      brightness, when the room gets brighter.
+
+  dim-ms:
+    type: int
+    default: 4000
+    description: |
+      How long the screen takes to dim from the set brightness to
+      floor-percent, when the room gets darker. Slower than brightening, so
+      a hand passing over the sensor barely shows.
+
+child-binding:
+  description: |
+    The backlight's PWM. ZMK sets one brightness per child, and the dimmer
+    drives exactly one.
+  properties:
+    pwms:
+      required: true
+      type: phandle-array

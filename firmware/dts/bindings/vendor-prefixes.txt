@@ -1,0 +1,4 @@
+# Devicetree vendor prefixes this module uses that Zephyr 4.1 does not list.
+# "liteon" is in later Zephyr; drop it with drivers/sensor/ltr55x.
+liteon	Lite-On Technology Corporation
+universal-remote	This remote's own bindings

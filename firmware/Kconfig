@@ -1,0 +1,46 @@
+# The universal remote's own Kconfig.
+
+# The LTR-329 driver, vendored until ZMK's Zephyr has it (drivers/sensor/ltr55x/README.md).
+if SENSOR
+rsource "drivers/sensor/ltr55x/Kconfig"
+endif
+
+# The backlight driver behind the dimming (src/auto_brightness.c), built
+# whenever the devicetree has its node, since ZMK's backlight then drives it.
+config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
+	def_bool DT_HAS_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_ENABLED
+	select LED
+	select PWM
+
+if UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
+module = UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
+module-str = auto brightness
+source "subsys/logging/Kconfig.template.log_config"
+endif
+
+config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
+	bool "Dim the screen in dim light"
+	depends on UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
+	select SENSOR
+	help
+	  The screen brightness set on the More screen becomes the brightest the
+	  screen gets: an ambient light sensor dims it as the room gets darker
+	  (src/auto_brightness.c). Needs a universal-remote,auto-brightness
+	  devicetree node, so only revisions with the sensor (rev 2 on) can turn
+	  it on; their .conf does. With it off, that node drives the backlight at
+	  the set brightness and the More screen's Auto badge is hidden.
+
+if UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
+
+config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_STACK_SIZE
+	int "Auto brightness thread stack size"
+	default 1024
+
+config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_PRIORITY
+	int "Auto brightness thread priority"
+	default 10
+	help
+	  A preemptible priority. The thread only reads the light sensor and
+	  steps the backlight, so it can wait behind anything else.
+
+endif

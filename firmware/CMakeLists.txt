@@ -1,3 +1,16 @@
+# Drivers, built by their own Kconfig rather than the shield, so the tests in
+# tests/ can build them too.
+if(CONFIG_LTR55X)
+  add_subdirectory(drivers/sensor/ltr55x)
+endif()
+
+if(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER)
+  zephyr_library_named(universal_remote_auto_brightness)
+  zephyr_library_include_directories(include)
+  zephyr_library_sources(src/auto_brightness.c)
+  zephyr_library_sources(src/auto_brightness_curve.c)
+endif()
+
 if(CONFIG_SHIELD_UNIVERSAL_REMOTE)
   zephyr_library()
   zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)

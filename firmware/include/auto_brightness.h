@@ -1,0 +1,14 @@
+#pragma once
+
+#include <stdbool.h>
+
+#include <zephyr/device.h>
+
+// The auto-brightness dimmer (src/auto_brightness.c): dims the screen
+// backlight in dim light, with CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS.
+
+// Turns the dimming on or off. Off, the backlight fades up to the set
+// brightness. On by default; src/brightness.c saves the choice.
+int auto_brightness_set_enabled(const struct device *dev, bool enabled);
+
+bool auto_brightness_is_enabled(const struct device *dev);
