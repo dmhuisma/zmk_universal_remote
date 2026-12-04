@@ -1,0 +1,89 @@
+diff --git a/drivers/input/input_cst816s.c b/drivers/input/input_cst816s.c
+--- a/drivers/input/input_cst816s.c
++++ b/drivers/input/input_cst816s.c
+@@ -11,6 +11,7 @@
+ #include <zephyr/drivers/i2c.h>
+ #include <zephyr/drivers/gpio.h>
+ #include <zephyr/logging/log.h>
++#include <zephyr/pm/device.h>
+ #include <zephyr/dt-bindings/input/cst816s-gesture-codes.h>
+ 
+ LOG_MODULE_REGISTER(cst816s, CONFIG_INPUT_LOG_LEVEL);
+@@ -292,6 +293,64 @@
+ 	return ret;
+ }
+ 
++#ifdef CONFIG_PM_DEVICE
++/*
++ * SUSPEND and RESUME stop and restart reading touches. TURN_ON follows power
++ * coming back after TURN_OFF: the controller lost its settings, so it is reset
++ * and set up again. The interrupt pin may have been released in between, so
++ * RESUME sets it up again too.
++ */
++static int cst816s_pm_action(const struct device *dev, enum pm_device_action action)
++{
++	struct cst816s_data *data = dev->data;
++	struct k_work_sync sync;
++
++	switch (action) {
++	case PM_DEVICE_ACTION_SUSPEND:
++#ifdef CONFIG_INPUT_CST816S_INTERRUPT
++	{
++		const struct cst816s_config *config = dev->config;
++		int ret = gpio_pin_interrupt_configure_dt(&config->int_gpio, GPIO_INT_DISABLE);
++
++		if (ret < 0) {
++			return ret;
++		}
++	}
++#else
++		k_timer_stop(&data->timer);
++#endif
++		k_work_cancel_sync(&data->work, &sync);
++		return 0;
++
++	case PM_DEVICE_ACTION_RESUME:
++#ifdef CONFIG_INPUT_CST816S_INTERRUPT
++	{
++		const struct cst816s_config *config = dev->config;
++		int ret = gpio_pin_configure_dt(&config->int_gpio, GPIO_INPUT);
++
++		if (ret < 0) {
++			return ret;
++		}
++		return gpio_pin_interrupt_configure_dt(&config->int_gpio, GPIO_INT_EDGE_TO_ACTIVE);
++	}
++#else
++		k_timer_start(&data->timer, K_MSEC(CONFIG_INPUT_CST816S_PERIOD),
++			      K_MSEC(CONFIG_INPUT_CST816S_PERIOD));
++		return 0;
++#endif
++
++	case PM_DEVICE_ACTION_TURN_OFF:
++		return 0;
++
++	case PM_DEVICE_ACTION_TURN_ON:
++		return cst816s_chip_init(dev);
++
++	default:
++		return -ENOTSUP;
++	}
++}
++#endif /* CONFIG_PM_DEVICE */
++
+ #define CST816S_DEFINE(index)                                                                      \
+ 	static const struct cst816s_config cst816s_config_##index = {                              \
+ 		.i2c = I2C_DT_SPEC_INST_GET(index),                                                \
+@@ -300,8 +359,9 @@
+ 			.rst_gpio = GPIO_DT_SPEC_INST_GET_OR(index, rst_gpios, {}),                \
+ 	};                                                                                         \
+ 	static struct cst816s_data cst816s_data_##index;                                           \
+-	DEVICE_DT_INST_DEFINE(index, cst816s_init, NULL, &cst816s_data_##index,                    \
+-			      &cst816s_config_##index, POST_KERNEL, CONFIG_INPUT_INIT_PRIORITY,    \
+-			      NULL);
++	PM_DEVICE_DT_INST_DEFINE(index, cst816s_pm_action);                                        \
++	DEVICE_DT_INST_DEFINE(index, cst816s_init, PM_DEVICE_DT_INST_GET(index),                   \
++			      &cst816s_data_##index, &cst816s_config_##index, POST_KERNEL,         \
++			      CONFIG_INPUT_INIT_PRIORITY, NULL);
+ 
+ DT_INST_FOREACH_STATUS_OKAY(CST816S_DEFINE)

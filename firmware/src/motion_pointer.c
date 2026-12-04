@@ -42,7 +42,8 @@ BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1, "Only one motion point
 //
 // All MPU6050 access is on the system work queue, which is also where ZMK
 // decides to sleep: src/sleep.c then arms the MPU6050 to wake the remote, and
-// nothing here touches it again.
+// nothing here touches it again. Light sleep (src/light_sleep.c) runs on a
+// queue of its own, so it suspends this first and resumes it afterwards.
 
 #define MOTION_NODE DT_DRV_INST(0)
 
@@ -391,6 +392,47 @@ static void update_handler(struct k_work *work)
 }
 
 static K_WORK_DEFINE(update_work, update_handler);
+
+static void suspend_handler(struct k_work *work)
+{
+    ARG_UNUSED(work);
+
+    running = false;
+    k_work_cancel_delayable(&sample_work);
+}
+
+static K_WORK_DEFINE(suspend_work, suspend_handler);
+
+void motion_pointer_suspend(void)
+{
+    struct k_work_sync sync;
+
+    // From here update_handler() leaves the MPU6050 alone.
+    atomic_set(&asleep, true);
+
+    // On the system work queue, after any update or sample under way.
+    k_work_submit(&suspend_work);
+    k_work_flush(&suspend_work, &sync);
+    k_work_cancel_delayable_sync(&sample_work, &sync);
+}
+
+static void resume_handler(struct k_work *work)
+{
+    ARG_UNUSED(work);
+
+    // Light sleep left the MPU6050 out of its parked state, so park it again
+    // unless the gyroscope is wanted.
+    parked = false;
+    atomic_set(&asleep, false);
+    update_handler(NULL);
+}
+
+static K_WORK_DEFINE(resume_work, resume_handler);
+
+void motion_pointer_resume(void)
+{
+    k_work_submit(&resume_work);
+}
 
 void motion_pointer_set_shown(bool show)
 {

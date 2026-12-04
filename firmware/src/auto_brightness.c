@@ -89,7 +89,11 @@ static struct {
     // The factor being faded to.
     uint16_t target;
     bool enabled;
+    // The sensor started at boot, and isn't powered off for light sleep.
+    bool sensor_started;
     bool sensor_ready;
+    // When the sensor's first reading after power returned is ready.
+    int64_t sensor_ready_at;
     // False from when the backlight comes on until the next reading, or the
     // decision not to dim. The first factor after that is set at once
     // rather than faded to, so a screen turned on in the dark doesn't start
@@ -116,6 +120,8 @@ static struct {
 
 #if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 static K_SEM_DEFINE(wake, 0, 1);
+// Held through each read of the sensor, so its power is only cut between reads.
+static K_MUTEX_DEFINE(sensor_lock);
 #endif
 
 // With lock held.
@@ -238,8 +244,15 @@ static void sample(void)
     uint32_t millilux = 0;
 
     k_mutex_unlock(&lock);
-    int err = read_millilux(&millilux);
+    k_mutex_lock(&sensor_lock, K_FOREVER);
+    // Powered off while the lock was dropped: the read would only fail.
+    int err = state.sensor_ready ? read_millilux(&millilux) : -EAGAIN;
+    k_mutex_unlock(&sensor_lock);
     k_mutex_lock(&lock, K_FOREVER);
+
+    if (err == -EAGAIN) {
+        return;
+    }
 
     // Turned off, or the backlight turned off, during the read.
     if (!state.enabled || state.level == 0) {
@@ -278,8 +291,10 @@ static k_timeout_t step(void)
 {
     int64_t now = k_uptime_get();
     bool reading = state.sensor_ready && state.enabled && state.level > 0;
+    // Back from light sleep, waiting for the sensor's first reading.
+    bool warming = reading && now < state.sensor_ready_at;
 
-    if (reading && (state.sample_now || now >= state.next_sample)) {
+    if (reading && !warming && (state.sample_now || now >= state.next_sample)) {
         state.sample_now = false;
         state.next_sample = now + SAMPLE_INTERVAL_MS;
         sample();
@@ -300,9 +315,35 @@ static k_timeout_t step(void)
         return K_MSEC(FADE_STEP_MS);
     }
     if (reading) {
-        return K_MSEC(MAX(state.next_sample - now, 0));
+        int64_t next = warming ? state.sensor_ready_at : state.next_sample;
+
+        return K_MSEC(MAX(next - now, 0));
     }
     return K_FOREVER;
+}
+
+int auto_brightness_set_sensor_powered(const struct device *dev, bool powered)
+{
+    ARG_UNUSED(dev);
+
+    // Lock order as in sample(): lock is never held while taking sensor_lock.
+    k_mutex_lock(&sensor_lock, K_FOREVER);
+    k_mutex_lock(&lock, K_FOREVER);
+
+    if (state.sensor_started) {
+        state.sensor_ready = powered;
+        if (powered) {
+            state.sensor_ready_at = k_uptime_get() + SENSOR_FIRST_READING_MS;
+            state.sample_now = true;
+            state.failed_readings = 0;
+        }
+    }
+
+    k_mutex_unlock(&lock);
+    k_mutex_unlock(&sensor_lock);
+    k_sem_give(&wake);
+
+    return 0;
 }
 
 // Starts the sensor, which has zephyr,deferred-init so that its start-up
@@ -323,6 +364,7 @@ static void start_sensor(void)
     k_sleep(K_MSEC(SENSOR_FIRST_READING_MS));
 
     k_mutex_lock(&lock, K_FOREVER);
+    state.sensor_started = true;
     state.sensor_ready = true;
     state.sample_now = true;
     k_mutex_unlock(&lock);
@@ -366,6 +408,14 @@ bool auto_brightness_is_enabled(const struct device *dev)
     ARG_UNUSED(dev);
 
     return false;
+}
+
+int auto_brightness_set_sensor_powered(const struct device *dev, bool powered)
+{
+    ARG_UNUSED(dev);
+    ARG_UNUSED(powered);
+
+    return -ENOTSUP;
 }
 
 #endif // IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)

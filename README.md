@@ -17,10 +17,11 @@ This repository contains the PCB, the 3D-printable case and the [ZMK](https://zm
 - **Touchpad and air mouse:** the Touchpad screen controls the PC's mouse pointer. On that screen, tilting the remote also moves the pointer, using the accelerometer.
 - **USB dongle connection:** a USB dongle plugged into the PC connects to the remote quickly and easily. *(Planned; not set up yet.)*
 - **Infrared TX and RX:** two IR LEDs (wide and narrow beam) control TVs and other devices that aren't part of the smart home. A TSOP38238 receiver can learn codes from existing remotes.
-- **Wake on motion:** an MPU6050 accelerometer wakes the remote from deep sleep when you pick it up, so you don't need to press a button first.
+- **Light sleep:** when idle, the remote cuts power to the screen, touch and light sensor as deep sleep does, but stays connected over Bluetooth, so the button that wakes it is sent at once. Deep sleep (System OFF) is still available with `CONFIG_ZMK_SLEEP=y`, at the cost of losing that first button.
+- **Wake on motion:** an MPU6050 accelerometer wakes the remote from sleep when you pick it up, so you don't need to press a button first.
 - **Display backlight:** adjustable brightness, and the backlight turns off when the remote is idle.
 - **Rechargeable battery:** the case has room for a flat LiPo of about 1000 mAh (not verified yet). It charges over USB-C.
-- **Sleep current:** 100 uA, with accelerometer motion wake enabled.
+- **Sleep current:** 100 uA in deep sleep, with accelerometer motion wake enabled. Light sleep is expected to be about 20–25 uA more (not measured yet).
 - **Active current:** >= 20 mA, depending on screen brightness
 - **nice!nano (nRF52840) controller:** standard ZMK hardware with Bluetooth LE.
 

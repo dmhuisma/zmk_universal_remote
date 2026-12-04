@@ -7,6 +7,7 @@
 #include "ltr55x.h"
 
 #include <zephyr/logging/log.h>
+#include <zephyr/pm/device.h>
 #include <zephyr/sys/byteorder.h>
 
 LOG_MODULE_REGISTER(LTR55X, CONFIG_SENSOR_LOG_LEVEL);
@@ -129,15 +130,11 @@ static int ltr55x_init_als_registers(const struct device *dev)
 	return 0;
 }
 
-static int ltr55x_init(const struct device *dev)
+/* Sets the sensor up from its power-on state. */
+static int ltr55x_setup(const struct device *dev)
 {
 	const struct ltr55x_config *cfg = dev->config;
 	int rc;
-
-	if (!i2c_is_ready_dt(&cfg->bus)) {
-		LOG_ERR("I2C bus %s not ready", cfg->bus.bus->name);
-		return -ENODEV;
-	}
 
 	/* Wait for sensor startup */
 	k_sleep(K_MSEC(LTR55X_INIT_STARTUP_MS));
@@ -167,6 +164,38 @@ static int ltr55x_init(const struct device *dev)
 
 	return 0;
 }
+
+static int ltr55x_init(const struct device *dev)
+{
+	const struct ltr55x_config *cfg = dev->config;
+
+	if (!i2c_is_ready_dt(&cfg->bus)) {
+		LOG_ERR("I2C bus %s not ready", cfg->bus.bus->name);
+		return -ENODEV;
+	}
+
+	return ltr55x_setup(dev);
+}
+
+#ifdef CONFIG_PM_DEVICE
+/*
+ * Only TURN_ON does anything: power came back after TURN_OFF, so the sensor is
+ * in its power-on state and is set up again. Readings fail while it is off.
+ */
+static int ltr55x_pm_action(const struct device *dev, enum pm_device_action action)
+{
+	switch (action) {
+	case PM_DEVICE_ACTION_SUSPEND:
+	case PM_DEVICE_ACTION_RESUME:
+	case PM_DEVICE_ACTION_TURN_OFF:
+		return 0;
+	case PM_DEVICE_ACTION_TURN_ON:
+		return ltr55x_setup(dev);
+	default:
+		return -ENOTSUP;
+	}
+}
+#endif /* CONFIG_PM_DEVICE */
 
 static int ltr55x_check_data_ready(const struct ltr55x_config *cfg, enum sensor_channel chan)
 {
@@ -442,7 +471,9 @@ static DEVICE_API(sensor, ltr55x_driver_api) = {
 						DT_PROP_OR(node_id, ps_measurement_rate, 100)),    \
 		.ps_saturation_indicator = DT_PROP_OR(node_id, ps_saturation_indicator, false),    \
 	};                                                                                         \
-	SENSOR_DEVICE_DT_DEFINE(node_id, ltr55x_init, NULL, &ltr55x_data_##node_id,                \
+	PM_DEVICE_DT_DEFINE(node_id, ltr55x_pm_action);                                            \
+	SENSOR_DEVICE_DT_DEFINE(node_id, ltr55x_init, PM_DEVICE_DT_GET(node_id),                   \
+				&ltr55x_data_##node_id,                                            \
 				&ltr55x_config_##node_id, POST_KERNEL,                             \
 				CONFIG_SENSOR_INIT_PRIORITY, &ltr55x_driver_api);
 

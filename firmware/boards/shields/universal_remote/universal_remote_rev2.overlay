@@ -165,3 +165,11 @@
     irq-gpios = <&gpio0 31 GPIO_ACTIVE_LOW>;
     rst-gpios = <&gpio0 30 GPIO_ACTIVE_LOW>;
 };
+
+// The MPU6050 INT pin wakes the remote from light sleep (src/light_sleep.c)
+// with an edge interrupt: through the low-power pin sense, as the key matrix's
+// level interrupts are, rather than a GPIOTE channel, which draws more while
+// waiting.
+&gpio0 {
+    sense-edge-mask = <(1 << 11)>;
+};

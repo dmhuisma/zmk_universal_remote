@@ -45,7 +45,18 @@ config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_PRIORITY
 
 endif
 
-if SHIELD_UNIVERSAL_REMOTE && ZMK_SLEEP
+# Sleep. CONFIG_ZMK_SLEEP chooses between:
+#   y  deep sleep (src/sleep.c): System OFF after CONFIG_ZMK_IDLE_SLEEP_TIMEOUT.
+#      Lowest current; waking is a reboot and a BLE reconnect, so the key
+#      that wakes the remote is lost.
+#   n  light sleep (src/light_sleep.c): after CONFIG_ZMK_IDLE_TIMEOUT, VCC is
+#      cut as in deep sleep but the BLE connection is kept, so the key that
+#      wakes the remote is sent at once.
+config UNIVERSAL_REMOTE_LIGHT_SLEEP
+	def_bool SHIELD_UNIVERSAL_REMOTE && !ZMK_SLEEP
+	select PM_DEVICE
+
+if SHIELD_UNIVERSAL_REMOTE
 
 config UNIVERSAL_REMOTE_MOTION_WAKE_THRESHOLD
 	int "Wake-on-motion threshold"

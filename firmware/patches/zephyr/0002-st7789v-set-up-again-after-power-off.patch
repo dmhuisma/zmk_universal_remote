@@ -1,0 +1,52 @@
+diff --git a/drivers/display/display_st7789v.c b/drivers/display/display_st7789v.c
+--- a/drivers/display/display_st7789v.c
++++ b/drivers/display/display_st7789v.c
+@@ -448,12 +448,48 @@
+ }
+ 
+ #ifdef CONFIG_PM_DEVICE
++/*
++ * Power came back after PM_DEVICE_ACTION_TURN_OFF, so the panel lost its
++ * settings: reset it and set it up again as st7789v_init() does, but leave it
++ * in Sleep In for PM_DEVICE_ACTION_RESUME to wake.
++ */
++static int st7789v_turn_on(const struct device *dev)
++{
++	int ret;
++
++	ret = st7789v_reset_display(dev);
++	if (ret < 0) {
++		LOG_ERR("Failed to reset display (%d)", ret);
++		return ret;
++	}
++
++	ret = st7789v_blanking_on(dev);
++	if (ret < 0) {
++		LOG_ERR("Failed to turn blanking on (%d)", ret);
++		return ret;
++	}
++
++	ret = st7789v_lcd_init(dev);
++	if (ret < 0) {
++		LOG_ERR("Failed to init display (%d)", ret);
++	}
++
++	return ret;
++}
++
+ static int st7789v_pm_action(const struct device *dev,
+ 			     enum pm_device_action action)
+ {
+ 	int ret;
+ 
+ 	switch (action) {
++	case PM_DEVICE_ACTION_TURN_OFF:
++		/* Already in Sleep In, from PM_DEVICE_ACTION_SUSPEND. */
++		ret = 0;
++		break;
++	case PM_DEVICE_ACTION_TURN_ON:
++		ret = st7789v_turn_on(dev);
++		break;
+ 	case PM_DEVICE_ACTION_RESUME:
+ 		ret = st7789v_exit_sleep(dev);
+ 		break;
