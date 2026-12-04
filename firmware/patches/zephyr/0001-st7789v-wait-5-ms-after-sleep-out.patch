@@ -1,0 +1,50 @@
+diff --git a/drivers/display/display_st7789v.c b/drivers/display/display_st7789v.c
+index 084d48a3e..7f9ee8d35 100644
+--- a/drivers/display/display_st7789v.c
++++ b/drivers/display/display_st7789v.c
+@@ -51,6 +51,8 @@ struct st7789v_config {
+ struct st7789v_data {
+ 	uint16_t x_offset;
+ 	uint16_t y_offset;
++	/* Uptime of the last Sleep Out command */
++	int64_t sleep_out_time;
+ };
+ 
+ #ifdef CONFIG_ST7789V_RGB888
+@@ -79,6 +81,7 @@ static int st7789v_transmit(const struct device *dev, uint8_t cmd,
+ 
+ static int st7789v_exit_sleep(const struct device *dev)
+ {
++	struct st7789v_data *data = dev->data;
+ 	int ret;
+ 
+ 	ret = st7789v_transmit(dev, ST7789V_CMD_SLEEP_OUT, NULL, 0);
+@@ -86,7 +89,12 @@ static int st7789v_exit_sleep(const struct device *dev)
+ 		return ret;
+ 	}
+ 
+-	k_sleep(K_MSEC(120));
++	/*
++	 * Other commands may follow Sleep Out after 5 ms. Sleep In may only
++	 * follow it after 120 ms, which st7789v_pm_action() waits out.
++	 */
++	data->sleep_out_time = k_uptime_get();
++	k_sleep(K_MSEC(5));
+ 	return ret;
+ }
+ 
+@@ -449,9 +457,13 @@ static int st7789v_pm_action(const struct device *dev,
+ 	case PM_DEVICE_ACTION_RESUME:
+ 		ret = st7789v_exit_sleep(dev);
+ 		break;
+-	case PM_DEVICE_ACTION_SUSPEND:
++	case PM_DEVICE_ACTION_SUSPEND: {
++		struct st7789v_data *data = dev->data;
++
++		k_sleep(K_TIMEOUT_ABS_MS(data->sleep_out_time + 120));
+ 		ret = st7789v_transmit(dev, ST7789V_CMD_SLEEP_IN, NULL, 0);
+ 		break;
++	}
+ 	default:
+ 		ret = -ENOTSUP;
+ 		break;

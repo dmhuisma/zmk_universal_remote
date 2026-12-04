@@ -10,6 +10,7 @@
     {
       "label": "Build: universal_remote",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -33,13 +34,13 @@
         "-r", "uf2",
         "--board-id", "nRF52840-nicenano"
       ],
-      "dependsOn": "Build: universal_remote",
       "group": { "kind": "build" },
       "problemMatcher": []
     },
     {
       "label": "Build: universal_remote (USB logging)",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -64,13 +65,13 @@
         "-r", "uf2",
         "--board-id", "nRF52840-nicenano"
       ],
-      "dependsOn": "Build: universal_remote (USB logging)",
       "group": { "kind": "build" },
       "problemMatcher": []
     },
     {
       "label": "Build: universal_remote_rev2",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -94,13 +95,13 @@
         "-r", "uf2",
         "--board-id", "nRF52840-nicenano"
       ],
-      "dependsOn": "Build: universal_remote_rev2",
       "group": { "kind": "build" },
       "problemMatcher": []
     },
     {
       "label": "Build: universal_remote_rev2 (USB logging)",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -125,13 +126,13 @@
         "-r", "uf2",
         "--board-id", "nRF52840-nicenano"
       ],
-      "dependsOn": "Build: universal_remote_rev2 (USB logging)",
       "group": { "kind": "build" },
       "problemMatcher": []
     },
     {
       "label": "Build: universal_remote_dongle",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -149,6 +150,7 @@
     {
       "label": "Build: settings_reset",
       "type": "process",
+      "dependsOn": "Apply patches",
       "command": "${workspaceFolder}/.venv/bin/west",
       "args": [
         "build", "-p", "auto",
@@ -172,7 +174,6 @@
         "-r", "uf2",
         "--board-id", "nRF52840-nicenano"
       ],
-      "dependsOn": "Build: settings_reset",
       "group": { "kind": "build" },
       "problemMatcher": []
     },
@@ -186,6 +187,12 @@
         "Build: settings_reset"
       ],
       "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Apply patches",
+      "type": "process",
+      "command": "${workspaceFolder}/tools/apply_patches.sh",
       "problemMatcher": []
     },
     {

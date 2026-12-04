@@ -46,8 +46,22 @@ LOG_MODULE_REGISTER(remote_sleep, CONFIG_ZMK_LOG_LEVEL);
 #define MPU6050_PWR_MGMT_1 0x6B
 #define MPU6050_PWR_MGMT_2 0x6C
 
-// Wake-on-motion threshold, ~2 mg per count (1-255). Lower is more sensitive.
-#define MPU6050_MOTION_THRESHOLD 10
+// Wake-on-motion threshold (CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_THRESHOLD),
+// documented as ~2 mg per count. Lower is more sensitive.
+#define MPU6050_MOTION_THRESHOLD CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_THRESHOLD
+
+// How often the accelerometer samples while asleep: PWR_MGMT_2's LP_WAKE_CTRL
+// (CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_RATE_*). Motion is only seen at the
+// next sample, so this sets the wake latency, and the MPU6050's current.
+#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_RATE_1_25HZ)
+#define MPU6050_LP_WAKE_CTRL 0
+#elif IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_RATE_20HZ)
+#define MPU6050_LP_WAKE_CTRL 2
+#elif IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_MOTION_WAKE_RATE_40HZ)
+#define MPU6050_LP_WAKE_CTRL 3
+#else
+#define MPU6050_LP_WAKE_CTRL 1
+#endif
 
 // Generous: the datasheet gives the accelerometer tens of milliseconds to start.
 #define MPU6050_ACCEL_STARTUP_MS 50
@@ -170,8 +184,8 @@ static int mpu6050_arm_wake_on_motion(void)
     k_msleep(10);
     TRY(mpu6050_write(MPU6050_ACCEL_CONFIG, accel_config | 0x07));
 
-    // Low-power accel cycling: wake at 5 Hz (LP_WAKE_CTRL = 1), gyros off.
-    TRY(mpu6050_write(MPU6050_PWR_MGMT_2, 0x47));
+    // Low-power accel cycling at MPU6050_LP_WAKE_CTRL's rate, gyros off.
+    TRY(mpu6050_write(MPU6050_PWR_MGMT_2, (MPU6050_LP_WAKE_CTRL << 6) | 0x07));
     TRY(mpu6050_write(MPU6050_PWR_MGMT_1, 0x28));
 
     // Release anything latched while the reference was being set up.
@@ -310,33 +324,28 @@ static void save_screen(void)
 }
 
 static uint8_t restored_value;
-static struct dt_lvgl_async restore_async;
+static struct dt_lvgl_async restore_scroll_async;
 
-// On the LVGL thread, so the screen can be loaded and scrolled in one go,
-// before the frame that shows it.
-static void restore_screen_on_lvgl_thread(void *user_data)
+// On the LVGL thread. dt-lvgl runs async calls queued at boot once it has
+// created every screen, a moment after the first frame, so a scrolled page
+// is drawn at the top first.
+static void restore_scroll_on_lvgl_thread(void *user_data)
 {
     ARG_UNUSED(user_data);
 
     size_t index = (restored_value & SCREEN_MASK) - 1;
     int32_t scroll_y = (restored_value >> SCREEN_BITS) * SCROLL_STEP;
 
-    int err = dt_lvgl_screen_load_by_id(ui, ui_screen_ids[index]);
-    if (err < 0) {
-        LOG_WRN("Could not restore the screen shown at sleep (%d)", err);
-        return;
-    }
-
     lv_obj_t *page = screen_page(dt_lvgl_screen_get(ui_screens[index]));
-    if (page != NULL && scroll_y > 0) {
+    if (page != NULL) {
         // This lays the page out first, and clamps to the end of the page.
         lv_obj_scroll_to_y(page, scroll_y, LV_ANIM_OFF);
     }
 }
 
-// Static threads start after the APPLICATION level, so this is queued before
-// the LVGL thread draws its first frame, and neither the default screen nor
-// the top of the page is drawn first.
+// Before the LVGL thread starts (static threads start after the APPLICATION
+// level), so dt-lvgl creates and draws the screen shown at sleep first, and
+// the default screen is never drawn.
 static void restore_screen(void)
 {
     uint32_t value = nrf_power_gpregret_get(NRF_POWER, SCREEN_GPREGRET);
@@ -348,12 +357,22 @@ static void restore_screen(void)
         return;
     }
 
-    restored_value = value;
-    dt_lvgl_async_init(&restore_async, restore_screen_on_lvgl_thread, NULL);
-
-    int err = dt_lvgl_async_submit(&restore_async);
+    int err = dt_lvgl_set_startup_screen(ui, ui_screen_ids[screen - 1]);
     if (err < 0) {
         LOG_WRN("Could not restore the screen shown at sleep (%d)", err);
+        return;
+    }
+
+    if ((value >> SCREEN_BITS) == 0) {
+        return;
+    }
+
+    restored_value = value;
+    dt_lvgl_async_init(&restore_scroll_async, restore_scroll_on_lvgl_thread, NULL);
+
+    err = dt_lvgl_async_submit(&restore_scroll_async);
+    if (err < 0) {
+        LOG_WRN("Could not restore the page's scroll offset (%d)", err);
     }
 }
 

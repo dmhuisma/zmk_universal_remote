@@ -44,3 +44,40 @@ config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_PRIORITY
 	  steps the backlight, so it can wait behind anything else.
 
 endif
+
+if SHIELD_UNIVERSAL_REMOTE && ZMK_SLEEP
+
+config UNIVERSAL_REMOTE_MOTION_WAKE_THRESHOLD
+	int "Wake-on-motion threshold"
+	range 1 255
+	default 4
+	help
+	  How far the acceleration must move from where it was at sleep to wake
+	  the remote: the MPU6050's MOT_THR, documented as about 2 mg per count.
+	  Lower wakes on gentler motion, but too low wakes on noise and
+	  vibration, which costs battery (src/sleep.c). 4 wakes on picking the
+	  remote up noticeably sooner than 10 did.
+
+choice UNIVERSAL_REMOTE_MOTION_WAKE_RATE
+	prompt "How often the accelerometer checks for motion while asleep"
+	default UNIVERSAL_REMOTE_MOTION_WAKE_RATE_5HZ
+	help
+	  Motion is only seen at the accelerometer's next sample, so the wake
+	  takes up to one period longer. Faster costs sleep current: the
+	  MPU6050 datasheet gives the currents below.
+
+config UNIVERSAL_REMOTE_MOTION_WAKE_RATE_1_25HZ
+	bool "1.25 Hz: up to 800 ms, about 10 uA"
+
+config UNIVERSAL_REMOTE_MOTION_WAKE_RATE_5HZ
+	bool "5 Hz: up to 200 ms, about 20 uA"
+
+config UNIVERSAL_REMOTE_MOTION_WAKE_RATE_20HZ
+	bool "20 Hz: up to 50 ms, about 70 uA"
+
+config UNIVERSAL_REMOTE_MOTION_WAKE_RATE_40HZ
+	bool "40 Hz: up to 25 ms, about 140 uA"
+
+endchoice
+
+endif

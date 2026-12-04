@@ -33,6 +33,10 @@
             reg = <0>;
             // SPIM3 maximum. Lower it (16 MHz, 8 MHz) if the image shows corruption.
             mipi-max-frequency = <32000000>;
+            // The driver waits until this long after boot before resetting
+            // the panel (default 40 ms). EXT_POWER switches VCC on 10 ms in,
+            // and the reset follows, so there is nothing more to wait for.
+            ready-time-ms = <10>;
             mipi-mode = "MIPI_DBI_MODE_SPI_4WIRE";
             width = <170>;
             height = <320>;
@@ -218,11 +222,21 @@
     status = "okay";
     clock-frequency = <I2C_BITRATE_STANDARD>;
 
-    // irq-gpios and rst-gpios are set per revision.
+    // irq-gpios and rst-gpios are set per revision. Its reset takes 55 ms of
+    // waits, so src/touch_init.c starts it alongside the first frame rather
+    // than holding up boot.
     cst816: cst816@15 {
         compatible = "hynitron,cst816s";
         reg = <0x15>;
+        zephyr,deferred-init;
     };
+};
+
+// The nice!nano v2 board waits 50 ms for VCC to settle after switching it on.
+// The display, touch controller and I2C pull-ups on it need far less, and
+// the display and touch controller are reset after it anyway, so wait 10 ms.
+&{/EXT_POWER} {
+    init-delay-ms = <10>;
 };
 
 &pwm0 {
