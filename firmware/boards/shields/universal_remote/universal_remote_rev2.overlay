@@ -1,0 +1,128 @@
+// Rev 2: a Raytac MDBT50Q-1MV2 module at the tip, with its own USB-C,
+// charger and LDO at the bottom (firmware/REV2_PLAN.md). It still builds as a
+// nice_nano//zmk (v2) board: the module keeps the nice!nano's fixed pins,
+// P0.13 (EXT_POWER), P0.15 (LED), P0.18 (reset), the 32.768 kHz crystal on
+// P0.00/P0.01, USB and SWD.
+//
+// Only the pin assignments and the power differences from the nice!nano live
+// here; everything else is in universal_remote_common.dtsi.
+
+#include "universal_remote_common.dtsi"
+
+/ {
+    chosen {
+        zmk,battery = &vbatt_divider;
+    };
+
+    // The nice!nano v2 measures the battery on VDDH, but rev 2 ties VDDH to
+    // 3V3. The battery goes through a 2 MΩ / 2 MΩ divider to P0.04 (AIN2).
+    vbatt_divider: vbatt_divider {
+        compatible = "zmk,battery-voltage-divider";
+        io-channels = <&adc 2>;
+        output-ohms = <2000000>;
+        full-ohms = <(2000000 + 2000000)>;
+    };
+};
+
+&vbatt {
+    status = "disabled";
+};
+
+// VDDH is tied to VDD (normal-voltage mode) and DCCH has no inductor, so the
+// REG0 DC/DC the nice!nano v2 enables must stay off.
+&reg0 {
+    status = "disabled";
+};
+
+&lcd_dbi {
+    dc-gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>;
+    reset-gpios = <&gpio1 9 GPIO_ACTIVE_LOW>;
+};
+
+/ {
+    zephyr,user {
+        // MPU6050 INT
+        imu-int-gpios = <&gpio0 11 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+
+        // IR receiver supply, on only while learning (src/ir_rx_enable.c)
+        ir-power-gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+// TSOP38238, active low. zmk-ir wants the raw level, so ACTIVE_HIGH.
+&ir_rx {
+    in-gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
+};
+
+// The matrix is on the module's "low frequency I/O only" pins, which is fine
+// for a scan.
+&kscan0 {
+    row-gpios = <&gpio1 15 GPIO_ACTIVE_HIGH>, // SW1, SW5, SW9
+                <&gpio0 29 GPIO_ACTIVE_HIGH>, // SW2, SW6, SW10
+                <&gpio0 23 GPIO_ACTIVE_HIGH>, // SW3, SW7, SW11
+                <&gpio1 11 GPIO_ACTIVE_HIGH>; // SW4, SW8
+    col-gpios = <&gpio1 13 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>, // D1-D4
+                <&gpio1 10 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>, // D5-D8
+                <&gpio1 2 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;  // D9-D11
+};
+
+// No NFC pins (P0.09/P0.10) are used, so nfct-pins-as-gpios isn't needed.
+
+&spi3_default {
+    group1 {
+        psels = <NRF_PSEL(SPIM_SCK, 0, 20)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 22)>;
+    };
+};
+&spi3_sleep {
+    group1 {
+        psels = <NRF_PSEL(SPIM_SCK, 0, 20)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 22)>;
+    };
+};
+
+&i2c0_default {
+    group1 {
+        psels = <NRF_PSEL(TWIM_SDA, 0, 6)>,
+                <NRF_PSEL(TWIM_SCL, 0, 27)>;
+    };
+};
+&i2c0_sleep {
+    group1 {
+        psels = <NRF_PSEL(TWIM_SDA, 0, 6)>,
+                <NRF_PSEL(TWIM_SCL, 0, 27)>;
+    };
+};
+
+// Display backlight
+&pwm0_default {
+    group1 {
+        psels = <NRF_PSEL(PWM_OUT0, 0, 8)>;
+    };
+};
+&pwm0_sleep {
+    group1 {
+        psels = <NRF_PSEL(PWM_OUT0, 0, 8)>;
+    };
+};
+
+// IR LEDs
+&pwm1_default {
+    group1 {
+        psels = <NRF_PSEL(PWM_OUT0, 0, 24)>;
+    };
+};
+&pwm1_sleep {
+    group1 {
+        psels = <NRF_PSEL(PWM_OUT0, 0, 24)>;
+    };
+};
+
+&spi3 {
+    cs-gpios = <&gpio0 17 GPIO_ACTIVE_LOW>;
+};
+
+&cst816 {
+    irq-gpios = <&gpio0 31 GPIO_ACTIVE_LOW>;
+    rst-gpios = <&gpio0 30 GPIO_ACTIVE_LOW>;
+};

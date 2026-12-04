@@ -39,7 +39,7 @@ config ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
 endif
 
 #
-# Remote only
+# Remote only (any revision; SHIELD_UNIVERSAL_REMOTE_REV2 selects it)
 #
 
 if SHIELD_UNIVERSAL_REMOTE

@@ -69,6 +69,67 @@
       "problemMatcher": []
     },
     {
+      "label": "Build: universal_remote_rev2",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/west",
+      "args": [
+        "build", "-p", "auto",
+        "-d", "build/universal_remote_rev2",
+        "-b", "nice_nano//zmk",
+        "--",
+        "-DSHIELD=universal_remote_rev2",
+        "-DZMK_CONFIG=${workspaceFolder}/config",
+        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
+      ],
+      "group": { "kind": "build" },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Flash: universal_remote_rev2",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/west",
+      "args": [
+        "flash", "--skip-rebuild",
+        "-d", "build/universal_remote_rev2",
+        "-r", "uf2",
+        "--board-id", "nRF52840-nicenano"
+      ],
+      "dependsOn": "Build: universal_remote_rev2",
+      "group": { "kind": "build" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build: universal_remote_rev2 (USB logging)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/west",
+      "args": [
+        "build", "-p", "auto",
+        "-d", "build/universal_remote_rev2_logging",
+        "-b", "nice_nano//zmk",
+        "-S", "zmk-usb-logging",
+        "--",
+        "-DSHIELD=universal_remote_rev2",
+        "-DZMK_CONFIG=${workspaceFolder}/config",
+        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
+      ],
+      "group": { "kind": "build" },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Flash: universal_remote_rev2 (USB logging)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/west",
+      "args": [
+        "flash", "--skip-rebuild",
+        "-d", "build/universal_remote_rev2_logging",
+        "-r", "uf2",
+        "--board-id", "nRF52840-nicenano"
+      ],
+      "dependsOn": "Build: universal_remote_rev2 (USB logging)",
+      "group": { "kind": "build" },
+      "problemMatcher": []
+    },
+    {
       "label": "Build: universal_remote_dongle",
       "type": "process",
       "command": "${workspaceFolder}/.venv/bin/west",
@@ -120,6 +181,7 @@
       "dependsOrder": "sequence",
       "dependsOn": [
         "Build: universal_remote",
+        "Build: universal_remote_rev2",
         "Build: universal_remote_dongle",
         "Build: settings_reset"
       ],

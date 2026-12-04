@@ -239,9 +239,9 @@ static const struct gpio_dt_spec *const released_pins[] = {
 
 // A pin left high would power the display and touch controller through their
 // input protection once VCC is cut. The pins are disconnected rather than
-// driven low: with VCC off, nothing pulls them up. TP_RST is on P0.10, and
-// the matrix holds its NFC pad partner P0.09 high through sleep, which leaks
-// current between the two if P0.10 is driven low.
+// driven low: with VCC off, nothing pulls them up. On rev 1, TP_RST is on
+// P0.10, and the matrix holds its NFC pad partner P0.09 high through sleep,
+// which leaks current between the two if P0.10 is driven low.
 //
 // The display, SPI and touch drivers set these pins' direction only at init, so
 // they stay released even if the LVGL thread draws again before power-off.
