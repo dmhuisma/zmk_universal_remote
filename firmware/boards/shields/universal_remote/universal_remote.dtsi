@@ -1,3 +1,8 @@
+// What the remote and the dongle share: the key positions, the behaviors
+// the keymap uses, and the input devices the remote forwards to the dongle in
+// dongle mode. Both parts of a split need the same transform, physical layout
+// and behavior nodes, with the same node names.
+
 #include <dt-bindings/zmk/matrix_transform.h>
 #include "universal_remote_physical_layout.dtsi"
 
@@ -19,7 +24,8 @@
         rows = <4>;
 
         // Top to bottom: the D-pad (SW1; SW8, SW5, SW9; SW4), then the
-        // pairs SW6/SW7, SW2/SW3 and SW10/SW11.
+        // pairs SW6/SW7, SW2/SW3 and SW10/SW11. Last, RC(3,2), a cell with
+        // no switch: KEY_TOUCHPAD_SCREEN (universal_remote_layers.h).
         map = <
                     RC(0,0)
             RC(3,1) RC(0,1) RC(0,2)
@@ -27,6 +33,35 @@
             RC(1,1)         RC(2,1)
             RC(1,0)         RC(2,0)
             RC(1,2)         RC(2,2)
+                    RC(3,2)
         >;
+    };
+
+    behaviors {
+        // Sends on the remote's IR LEDs. On the dongle, which has none, ZMK
+        // passes it back to the remote that pressed the key (the patch in
+        // patches/zmk-ir/).
+        ir_tx: ir_tx {
+            compatible = "zmk,behavior-ir-tx";
+            #binding-cells = <2>;
+        };
+    };
+
+    // Dongle mode: the remote sends its pointer input to the dongle through
+    // these (universal_remote_common.dtsi), and the dongle's listeners
+    // (universal_remote_dongle.overlay) send it to the host. Unused otherwise.
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        touchpad_split: touchpad_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+        };
+
+        touchpad_motion_split: touchpad_motion_split@1 {
+            compatible = "zmk,input-split";
+            reg = <1>;
+        };
     };
 };

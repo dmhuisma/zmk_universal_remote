@@ -1,9 +1,28 @@
+// The dongle: the split central the remote connects to in dongle mode
+// (snippets/dongle-mode). It has no keys of its own, and runs the keymap
+// (universal_remote.keymap) for the remote's.
+
 #include "universal_remote.dtsi"
 
+// No keys of its own.
 &kscan0 {
     compatible = "zmk,kscan-mock";
     columns = <0>;
     rows = <0>;
     events = <0>;
     status = "okay";
+};
+
+/ {
+    // The remote's pointer input, already processed on the remote
+    // (universal_remote_common.dtsi), to the host.
+    touchpad_listener {
+        compatible = "zmk,input-listener";
+        device = <&touchpad_split>;
+    };
+
+    touchpad_motion_listener {
+        compatible = "zmk,input-listener";
+        device = <&touchpad_motion_split>;
+    };
 };

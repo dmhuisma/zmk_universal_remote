@@ -1,193 +1,89 @@
 {
   "version": "2.0.0",
   "options": {
-    "cwd": "${workspaceFolder}/zmk/app",
+    "cwd": "${workspaceFolder}",
     "env": {
-      "ZEPHYR_SDK_INSTALL_DIR": "/opt/zephyr-sdk-0.17.0"
+      "ZEPHYR_SDK_INSTALL_DIR": "/opt/zephyr-sdk-0.17.0",
+
+      "REMOTE_SHIELD": "universal_remote",
+      // "REMOTE_SHIELD": "universal_remote_rev2",
+      "DONGLE_MODE": "n",
+      "USB_LOGGING": "n"
     }
   },
   "tasks": [
     {
-      "label": "Build: universal_remote",
+      "label": "Build: remote",
       "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/universal_remote",
-        "-b", "nice_nano//zmk",
-        "--",
-        "-DSHIELD=universal_remote",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["build", "remote"],
       "group": { "kind": "build" },
       "problemMatcher": ["$gcc"]
     },
     {
-      "label": "Flash: universal_remote",
+      "label": "Flash: remote",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "flash", "--skip-rebuild",
-        "-d", "build/universal_remote",
-        "-r", "uf2",
-        "--board-id", "nRF52840-nicenano"
-      ],
-      "group": { "kind": "build" },
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["flash", "remote"],
+      "group": "build",
       "problemMatcher": []
     },
     {
-      "label": "Build: universal_remote (USB logging)",
+      "label": "Build: dongle",
       "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/universal_remote_logging",
-        "-b", "nice_nano//zmk",
-        "-S", "zmk-usb-logging",
-        "--",
-        "-DSHIELD=universal_remote",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": ["$gcc"]
-    },
-    {
-      "label": "Flash: universal_remote (USB logging)",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "flash", "--skip-rebuild",
-        "-d", "build/universal_remote_logging",
-        "-r", "uf2",
-        "--board-id", "nRF52840-nicenano"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Build: universal_remote_rev2",
-      "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/universal_remote_rev2",
-        "-b", "nice_nano//zmk",
-        "--",
-        "-DSHIELD=universal_remote_rev2",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": ["$gcc"]
-    },
-    {
-      "label": "Flash: universal_remote_rev2",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "flash", "--skip-rebuild",
-        "-d", "build/universal_remote_rev2",
-        "-r", "uf2",
-        "--board-id", "nRF52840-nicenano"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Build: universal_remote_rev2 (USB logging)",
-      "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/universal_remote_rev2_logging",
-        "-b", "nice_nano//zmk",
-        "-S", "zmk-usb-logging",
-        "--",
-        "-DSHIELD=universal_remote_rev2",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": ["$gcc"]
-    },
-    {
-      "label": "Flash: universal_remote_rev2 (USB logging)",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "flash", "--skip-rebuild",
-        "-d", "build/universal_remote_rev2_logging",
-        "-r", "uf2",
-        "--board-id", "nRF52840-nicenano"
-      ],
-      "group": { "kind": "build" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Build: universal_remote_dongle",
-      "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/universal_remote_dongle",
-        "-b", "nrf52840_mdk_usb_dongle",
-        "-S", "studio-rpc-usb-uart",
-        "--",
-        "-DSHIELD=universal_remote_dongle",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["build", "dongle"],
       "group": "build",
       "problemMatcher": ["$gcc"]
     },
     {
-      "label": "Build: settings_reset",
+      "label": "Flash: dongle",
       "type": "process",
-      "dependsOn": "Apply patches",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "build", "-p", "auto",
-        "-d", "build/settings_reset",
-        "-b", "nice_nano//zmk",
-        "--",
-        "-DSHIELD=settings_reset",
-        "-DZMK_CONFIG=${workspaceFolder}/config",
-        "-DZMK_EXTRA_MODULES=${workspaceFolder};${workspaceFolder}/zephyr-dt-lvgl;${workspaceFolder}/zmk-ir;${workspaceFolder}/zmk-pointing-acceleration"
-      ],
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["flash", "dongle"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build: settings_reset (remote)",
+      "type": "process",
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["build", "reset-remote"],
       "group": "build",
       "problemMatcher": ["$gcc"]
     },
     {
-      "label": "Flash: settings_reset",
+      "label": "Flash: settings_reset (remote)",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/bin/west",
-      "args": [
-        "flash", "--skip-rebuild",
-        "-d", "build/settings_reset",
-        "-r", "uf2",
-        "--board-id", "nRF52840-nicenano"
-      ],
-      "group": { "kind": "build" },
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["flash", "reset-remote"],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build: settings_reset (dongle)",
+      "type": "process",
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["build", "reset-dongle"],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Flash: settings_reset (dongle)",
+      "type": "process",
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["flash", "reset-dongle"],
+      "group": "build",
       "problemMatcher": []
     },
     {
       "label": "Build: all",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "Build: universal_remote",
-        "Build: universal_remote_rev2",
-        "Build: universal_remote_dongle",
-        "Build: settings_reset"
-      ],
+      "detail": "Every remote revision with and without dongle mode, the dongle and both settings_resets",
+      "type": "process",
+      "command": "${workspaceFolder}/tools/firmware.sh",
+      "args": ["build", "all"],
       "group": "build",
-      "problemMatcher": []
+      "problemMatcher": ["$gcc"]
     },
     {
       "label": "Apply patches",

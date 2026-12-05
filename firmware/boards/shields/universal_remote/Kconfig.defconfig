@@ -1,35 +1,40 @@
+if SHIELD_UNIVERSAL_REMOTE || SHIELD_UNIVERSAL_REMOTE_DONGLE
+
+# The name the host sees: the remote's on its own, the dongle's in dongle
+# mode. Must be less than 16 characters long!
+config ZMK_KEYBOARD_NAME
+    default "Universal"
+
+endif
 
 #
-# Dongle
+# Dongle: the split central, with the keymap, that the remote connects to in
+# dongle mode. The remote builds as a peripheral with the dongle-mode snippet
+# (snippets/dongle-mode), which sets ZMK_SPLIT; otherwise it connects to the
+# host on its own.
 #
 
 if SHIELD_UNIVERSAL_REMOTE_DONGLE
 
-# Name must be less than 16 characters long!
-config ZMK_KEYBOARD_NAME
-    default "Universal"
-
-# TEMPORARY: moved here from "All" while the remote builds as a unibody.
-# Delete this when the "All" ZMK_SPLIT default is uncommented again.
 config ZMK_SPLIT
     default y
 
 config ZMK_SPLIT_ROLE_CENTRAL
     default y
 
-# Set this to the number of peripherals your dongle will have.
-# For a unibody, this would be 1. If you have left and right halves, set it to 2, etc.
+# One remote.
 config ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS
     default 1
 
-# Set this to ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS + your desired number of BT profiles (default is 5)
+# ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS + the 5 BT profiles.
 config BT_MAX_CONN
     default 6
 
-# Set this to the same number as BT_MAX_CONN
+# The same as BT_MAX_CONN.
 config BT_MAX_PAIRED
     default 6
 
+# Pass the remote's battery level on to the host.
 config ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_PROXY
     default y
 
@@ -39,30 +44,8 @@ config ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
 endif
 
 #
-# Remote only (any revision; SHIELD_UNIVERSAL_REMOTE_REV2 selects it)
-#
-
-if SHIELD_UNIVERSAL_REMOTE
-
-# TEMPORARY: the unibody build pairs with the PC directly, so it needs a name.
-# Delete this with the ZMK_SPLIT change below.
-config ZMK_KEYBOARD_NAME
-    default "Universal"
-
-endif
-
-#
 # All
 #
-
-# TEMPORARY: the remote builds as a unibody (non-split) BLE central so it
-# can connect straight to a PC without the dongle. Uncomment to restore the
-# dongle setup, and delete the copy in the dongle section.
-# config ZMK_SPLIT
-#     default y
-
-config ZMK_BATTERY_REPORTING
-    default y
 
 # Enable experimental BLE settings
 # this helps the trackpoint work better

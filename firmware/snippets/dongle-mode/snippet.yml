@@ -1,0 +1,9 @@
+# Builds the remote (universal_remote, universal_remote_rev2) to connect to
+# the host through the dongle (the universal_remote_dongle shield) rather
+# than on its own: `west build ... -S dongle-mode`. It becomes the split
+# peripheral; the keymap runs on the dongle. See dongle-mode.conf.
+name: dongle-mode
+append:
+  EXTRA_CONF_FILE: dongle-mode.conf
+  # Read by the shield's devicetree (universal_remote_common.dtsi).
+  DTS_EXTRA_CPPFLAGS: -DUNIVERSAL_REMOTE_DONGLE_MODE

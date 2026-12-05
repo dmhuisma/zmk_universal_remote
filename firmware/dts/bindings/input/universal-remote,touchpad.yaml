@@ -25,11 +25,13 @@ properties:
     required: true
     description: The dt-lvgl widget a touch has to start on.
 
-  layer:
+  key-position:
     type: int
     description: |
-      A keymap layer that is on while the screen is shown and off otherwise,
-      for keys that act differently there.
+      A key position, with no switch of its own, that is held down while the
+      screen is shown and released otherwise. Bind it to &mo of a layer for
+      keys that act differently there. Being a key press, it reaches the
+      keymap on the dongle too.
 
   tap-timeout-ms:
     type: int

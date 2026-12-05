@@ -10,7 +10,6 @@
 #include "universal_remote.dtsi"
 #include "universal_remote_ui.dtsi"
 #include "universal_remote_layers.h"
-#include <input/processors.dtsi>
 #include <behaviors/input_gestures_accel.dtsi>
 
 / {
@@ -72,16 +71,9 @@
         touch-device = <&cst816>;
         screen = <&touchpad_screen>;
         area = <&touchpad_area>;
-        // The D-pad's centre clicks the left button on this screen.
-        layer = <LAYER_MOUSE>;
-    };
-
-    touchpad_listener {
-        compatible = "zmk,input-listener";
-        device = <&touchpad>;
-        // The pad is about 154 px wide, so it moves the pointer 3 host pixels
-        // per panel pixel.
-        input-processors = <&pointer_accel &zip_xy_scaler 3 1>;
+        // Held while the screen is shown: turns on LAYER_MOUSE, where the
+        // D-pad's centre clicks the left button.
+        key-position = <KEY_TOUCHPAD_SCREEN>;
     };
 
     // Tilt on the Touchpad screen: turning the remote moves the pointer
@@ -101,11 +93,37 @@
         pixels-per-degree = <25>;
     };
 
+#ifdef UNIVERSAL_REMOTE_DONGLE_MODE
+    // Dongle mode (snippets/dongle-mode): the dongle sends the pointer input
+    // to the host. It is processed here, before it goes, as the acceleration
+    // needs the timing of the events, which the BLE link bunches up.
+    //
+    // The pad is about 154 px wide, so it moves the pointer 3 host pixels
+    // per panel pixel.
+    split_inputs {
+        touchpad_split@0 {
+            device = <&touchpad>;
+            input-processors = <&pointer_accel &zip_xy_scaler 3 1>;
+        };
+
+        touchpad_motion_split@1 {
+            device = <&touchpad_motion>;
+            input-processors = <&pointer_accel>;
+        };
+    };
+#else
+    touchpad_listener {
+        compatible = "zmk,input-listener";
+        device = <&touchpad>;
+        input-processors = <&pointer_accel &zip_xy_scaler 3 1>;
+    };
+
     touchpad_motion_listener {
         compatible = "zmk,input-listener";
         device = <&touchpad_motion>;
         input-processors = <&pointer_accel>;
     };
+#endif
 
     backlight: pwmleds {
         compatible = "pwm-leds";
@@ -127,13 +145,6 @@
 
     aliases {
         irpwm = &ir_pwm_led;
-    };
-
-    behaviors {
-        ir_tx: ir_tx {
-            compatible = "zmk,behavior-ir-tx";
-            #binding-cells = <2>;
-        };
     };
 
     // TSOP38238. in-gpios is set per revision.

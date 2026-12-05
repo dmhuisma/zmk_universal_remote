@@ -20,6 +20,9 @@
             , <&key_physical_attrs 100 100  200  450       0     0     0>  // SW3
             , <&key_physical_attrs 100 100    0  600       0     0     0>  // SW10
             , <&key_physical_attrs 100 100  200  600       0     0     0>  // SW11
+            // Not a switch: held while the Touchpad screen is shown
+            // (KEY_TOUCHPAD_SCREEN in universal_remote_layers.h).
+            , <&key_physical_attrs 100 100  100  800       0     0     0>
             ;
     };
 };

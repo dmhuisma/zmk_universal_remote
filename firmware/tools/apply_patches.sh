@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Applies the patches in patches/<project>/ to the west project checked out
-# at zmk/<project> (patches/zephyr/ to zmk/zephyr), in file name order.
+# Applies the patches in patches/<project>/, in file name order, to the west
+# project checked out at zmk/<project> (patches/zephyr/ to zmk/zephyr) or,
+# if there is none, to this repository's submodule at <project>
+# (patches/zmk-ir/ to zmk-ir).
 #
 # Safe to run before every build: a patch that is already applied is skipped.
 # One that neither applies nor is applied, usually after `west update` brought
@@ -15,6 +17,7 @@ for dir in "$root"/patches/*/; do
     [ -d "$dir" ] || continue
     project=$(basename "$dir")
     target="$root/zmk/$project"
+    [ -d "$target" ] || target="$root/$project"
 
     for patch in "$dir"*.patch; do
         [ -e "$patch" ] || continue

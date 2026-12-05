@@ -38,10 +38,12 @@
                 &kp ESCAPE                      &ir_vol_up
                 &kp LG(M)                       &ir_vol_dn
                 &kp LMETA                       &ir_power
+                // KEY_TOUCHPAD_SCREEN: held while the Touchpad screen is shown
+                                &mo LAYER_MOUSE
             >;
         };
 
-        // On while the Touchpad screen is shown
+        // On while the Touchpad screen is shown (KEY_TOUCHPAD_SCREEN)
         mouse_layer {
             bindings = <
                                 &trans
@@ -50,6 +52,7 @@
                 &trans                          &trans
                 &trans                          &trans
                 &mkp RCLK                       &trans
+                                &trans
             >;
         };
     };

@@ -12,7 +12,8 @@
 
 #include <dt_lvgl.h>
 
-#include <zmk/keymap.h>
+#include <zmk/event_manager.h>
+#include <zmk/events/position_state_changed.h>
 
 LOG_MODULE_REGISTER(touchpad, CONFIG_ZMK_LOG_LEVEL);
 
@@ -45,9 +46,11 @@ BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1, "Only one touchpad is 
 //   - Holding still for long-press-ms clicks the right button, and the rest
 //     of the touch is ignored.
 //
-// While the screen is shown, the keymap layer in the node's layer property
-// is on too, so keys can act differently there: the D-pad's centre clicks the
-// left button instead of pressing Enter.
+// While the screen is shown, the key at the node's key-position is held
+// down. The keymap binds it to a layer, so keys can act differently there:
+// the D-pad's centre clicks the left button instead of pressing Enter. A key
+// press reaches the keymap wherever it runs, on the dongle in dongle mode,
+// where a direct layer change would not.
 
 #define TOUCHPAD_NODE DT_DRV_INST(0)
 
@@ -132,35 +135,53 @@ static void long_press_handler(struct k_work *work)
 
 static K_WORK_DELAYABLE_DEFINE(long_press_work, long_press_handler);
 
-#if DT_NODE_HAS_PROP(TOUCHPAD_NODE, layer)
+#if DT_NODE_HAS_PROP(TOUCHPAD_NODE, key_position)
 
-#define TOUCHPAD_LAYER DT_PROP(TOUCHPAD_NODE, layer)
+#define TOUCHPAD_KEY_POSITION DT_PROP(TOUCHPAD_NODE, key_position)
 
-// On the system work queue, where ZMK handles key presses, as its layer state
-// has no lock of its own. A key keeps the layers it was pressed with until it
-// is released, so leaving the screen mid-press still releases the click.
-static void layer_handler(struct k_work *work)
+// On the system work queue, where ZMK handles the matrix's key presses. Only
+// this handler uses key_held. A key keeps the layers it was pressed with
+// until it is released, so leaving the screen mid-press still releases the
+// click.
+//
+// In dongle mode the dongle forgets the key if the link drops. Should it
+// reconnect while the screen is still shown, the dongle sees the key held
+// again with the next key press, which itself still acts as on the other
+// screens.
+static void key_handler(struct k_work *work)
 {
     ARG_UNUSED(work);
 
+    static bool key_held;
+
     k_spinlock_key_t key = k_spin_lock(&lock);
-    bool on = shown;
+    bool hold = shown;
     k_spin_unlock(&lock, key);
 
-    int err = on ? zmk_keymap_layer_activate(TOUCHPAD_LAYER, false)
-                 : zmk_keymap_layer_deactivate(TOUCHPAD_LAYER, false);
+    if (hold == key_held) {
+        return;
+    }
+    key_held = hold;
+
+    int err = raise_zmk_position_state_changed((struct zmk_position_state_changed){
+        .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
+        .position = TOUCHPAD_KEY_POSITION,
+        .state = hold,
+        .timestamp = k_uptime_get(),
+    });
     if (err < 0) {
-        LOG_ERR("Failed to turn layer %d %s: %d", TOUCHPAD_LAYER, on ? "on" : "off", err);
+        LOG_ERR("Failed to %s key %d: %d", hold ? "press" : "release", TOUCHPAD_KEY_POSITION,
+                err);
     }
 }
 
-static K_WORK_DEFINE(layer_work, layer_handler);
+static K_WORK_DEFINE(key_work, key_handler);
 
-static void update_layer(void) { k_work_submit(&layer_work); }
+static void update_key(void) { k_work_submit(&key_work); }
 
 #else
 
-static inline void update_layer(void) {}
+static inline void update_key(void) {}
 
 #endif
 
@@ -300,7 +321,7 @@ static void set_shown(bool show)
         k_work_cancel_delayable(&long_press_work);
     }
 
-    update_layer();
+    update_key();
     motion_pointer_set_shown(show);
 }
 

@@ -15,7 +15,7 @@ This repository contains the PCB, the 3D-printable case and the [ZMK](https://zm
 - **Touchscreen:** a 1.9" 170×320 capacitive touch LCD (Waveshare, ST7789V2 / CST816S) with a tabbed UI built with LVGL.
 - **Home Assistant control over BTHome:** touchscreen buttons send BTHome Bluetooth advertisements, which nearby ESPHome Bluetooth proxies pick up. Taps and long presses are separate events.
 - **Touchpad and air mouse:** the Touchpad screen controls the PC's mouse pointer. On that screen, tilting the remote also moves the pointer, using the accelerometer.
-- **USB dongle connection:** a USB dongle plugged into the PC connects to the remote quickly and easily. *(Planned; not set up yet.)*
+- **USB dongle connection:** optionally, a USB dongle (makerdiary nRF52840 MDK USB Dongle) plugged into the PC connects to the remote quickly and easily. The remote can still be built to connect to the PC on its own. *(Not tested on hardware yet.)*
 - **Infrared TX and RX:** two IR LEDs (wide and narrow beam) control TVs and other devices that aren't part of the smart home. A TSOP38238 receiver can learn codes from existing remotes.
 - **Light sleep:** when idle, the remote cuts power to the screen, touch and light sensor as deep sleep does, but stays connected over Bluetooth, so the button that wakes it is sent at once. Deep sleep (System OFF) is still available with `CONFIG_ZMK_SLEEP=y`, at the cost of losing that first button.
 - **Wake on motion:** an MPU6050 accelerometer wakes the remote from sleep when you pick it up, so you don't need to press a button first.
@@ -67,7 +67,13 @@ The firmware is a ZMK shield (`universal_remote`) for the `nice_nano//zmk` board
 
 The custom code in `firmware/src/` covers BTHome broadcasts, the touchpad, the motion pointer, wake-on-motion sleep and display brightness.
 
-Build targets are listed in [`firmware/build.yaml`](firmware/build.yaml). This includes the `universal_remote_dongle` shield for an nRF52840 USB dongle. The local build and flash commands are in [`firmware/.vscode/tasks.json`](firmware/.vscode/tasks.json).
+Build targets are listed in [`firmware/build.yaml`](firmware/build.yaml). Local builds and flashing go through [`firmware/tools/firmware.sh`](firmware/tools/firmware.sh), which the VS Code tasks in [`firmware/.vscode/tasks.json`](firmware/.vscode/tasks.json) run. Variables at the top of `tasks.json` choose what gets built:
+
+- `REMOTE_SHIELD`: `universal_remote` (rev 1) or `universal_remote_rev2`.
+- `DONGLE_MODE`: `y` builds the remote to connect through the USB dongle (the `dongle-mode` snippet in [`firmware/snippets/`](firmware/snippets/)); `n` builds it to connect to the PC on its own. The dongle is the `universal_remote_dongle` shield, built with *Build: dongle*. In dongle mode the keymap runs on the dongle.
+- `USB_LOGGING`: `y` adds logging over USB.
+
+Before you switch between dongle mode and standalone, flash `settings_reset` to the remote and the dongle to clear old Bluetooth bonds.
 
 ### Home Assistant
 
