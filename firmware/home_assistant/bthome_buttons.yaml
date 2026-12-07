@@ -2,6 +2,7 @@
 # bthome_ble_event each press fires. A press is a BTHome dimmer event with
 # the button number as its step count: a tap rotates right, a long press
 # rotates left.
+# Every button must use the same event for each press.
 #
 # Match an event on the remote's address plus event_type and
 # event_properties.steps:
