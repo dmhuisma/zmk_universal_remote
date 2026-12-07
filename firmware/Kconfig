@@ -45,6 +45,61 @@ config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_PRIORITY
 
 endif
 
+# BTHome observer (src/bthome_observer.c): listens for values that devices
+# such as an ESPHome device broadcast, for subscriptions to show. On whenever
+# the devicetree has a universal-remote,bthome-device node.
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER
+	def_bool SHIELD_UNIVERSAL_REMOTE && DT_HAS_UNIVERSAL_REMOTE_BTHOME_DEVICE_ENABLED
+	select BT_OBSERVER
+
+if UNIVERSAL_REMOTE_BTHOME_OBSERVER
+
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER_SCAN_INTERVAL_MS
+	int "BTHome scan interval (ms)"
+	range 3 10240
+	default 300
+	help
+	  How often a scan window starts while the remote is awake and not
+	  boosted. With the window, sets the share of time the radio listens,
+	  and so the chance of hearing any one advertisement: 30 of 300 ms is
+	  10 %, about 0.5 mA. A device advertising once a second is then
+	  heard after about 10 s on average.
+
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER_SCAN_WINDOW_MS
+	int "BTHome scan window (ms)"
+	range 3 10240
+	default 30
+	help
+	  How long each scan window listens, at most the interval.
+
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER_WAKE_BOOST_MS
+	int "Continuous BTHome scan after waking (ms)"
+	default 5000
+	help
+	  How long to scan continuously after the remote wakes, so values that
+	  changed while it slept arrive within about a second of a device
+	  advertising once a second. Continuous scanning costs about 5 mA.
+
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER_PRESS_BOOST_MS
+	int "Continuous BTHome scan after a button press (ms)"
+	default 8000
+	help
+	  How long to scan continuously after a button press is sent to Home
+	  Assistant (src/bthome.c), to catch the state it changes on its way
+	  back: Home Assistant's automation, the device it controls and the
+	  ESPHome device's immediate advertisement take a few seconds between
+	  them.
+
+config UNIVERSAL_REMOTE_BTHOME_OBSERVER_MAX_BYTES
+	int "Longest text or raw value kept"
+	range 1 255
+	default 16
+	help
+	  Text, raw and command objects longer than this are cut short. Every
+	  subscription keeps a value this size.
+
+endif
+
 # Sleep. CONFIG_ZMK_SLEEP chooses between:
 #   y  deep sleep (src/sleep.c): System OFF after CONFIG_ZMK_IDLE_SLEEP_TIMEOUT.
 #      Lowest current; waking is a reboot and a BLE reconnect, so the key

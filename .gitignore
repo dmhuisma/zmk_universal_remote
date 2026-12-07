@@ -8,3 +8,7 @@ case/universal_remote_case.sc.bak
 case/.~universal_remote_case.sc.lock
 
 case/output/
+
+.vscode/settings.json
+
+.claude/

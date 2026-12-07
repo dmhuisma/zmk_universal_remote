@@ -27,13 +27,17 @@
 // scenes, blue for TV, orange and cyan for warmer and cooler, green for the
 // vacuums.
 //
-// Home Assistant cannot send state back to the remote, so every control is a
-// stateless command button: buttons show what they do, not whether a light
-// is on. Each action button is sent over BTHome by src/bthome.c; see the
+// Most controls are stateless command buttons: they show what they do, not
+// whether a light is on. Where the remote does show state, such as the
+// thermostat's setpoint, Home Assistant's value comes back through an ESPHome
+// device's BTHome broadcast (src/bthome_observer.c; see hvac_esp at the end
+// of this file). Each action button is sent over BTHome by src/bthome.c; see the
 // bthome-buttons list at the end of this file, home_assistant/
 // bthome_buttons.yaml and tools/gen_hass_automation.py. Navigation buttons
 // (tabs, rows with a chevron, Back), the brightness keys and Auto, and the
 // Touchpad screen's Tilt toggle are not sent.
+
+#include <dt-bindings/bthome.h>
 
 #include "ui_icons.h"
 
@@ -535,6 +539,30 @@
         };                                                                     \
                                                                                \
         UI_STEPPER_KEY(name##_up, "right-mid", UI_ICON_PLUS)                   \
+    };
+
+// A full-width card with - and + keys at its ends and a value between them,
+// for a value that lives elsewhere, such as a thermostat's setpoint: no level
+// bar. The keys are named down and up, so they can keep the node names (and
+// BTHome button ids) of keys they replace. name_value starts as "--", the
+// default stale-text of a universal-remote,bthome-label.
+#define UI_VALUE_STEPPER(name, stepper_row, down, up)                          \
+    name {                                                                     \
+        compatible = "dt-lvgl-container";                                      \
+        UI_CELL(0, stepper_row, 2)                                             \
+        not-scrollable;                                                        \
+        styles = UI_STYLE(ui_stepper_style);                                   \
+                                                                               \
+        UI_STEPPER_KEY(down, "left-mid", UI_ICON_MINUS)                        \
+                                                                               \
+        name##_value: name##_value {                                           \
+            compatible = "dt-lvgl-label";                                      \
+            text = "--";                                                       \
+            align = "center";                                                  \
+            styles = UI_STYLE(ui_large_text_style);                            \
+        };                                                                     \
+                                                                               \
+        UI_STEPPER_KEY(up, "right-mid", UI_ICON_PLUS)                          \
     };
 
 // A vacuum's screen: clean everything, pause, go home, or clean one of four
@@ -1252,8 +1280,10 @@
             UI_TAB_BAR(more, off, off, off, on)
         };
 
-        // The whole-home thermostat. Without a setpoint readout, Cooler and
-        // Warmer step it rather than set it.
+        // The whole-home thermostat. The - and + keys step its setpoint by
+        // 0.5° in Home Assistant (BTHome buttons 40 and 41); the setpoint
+        // between them comes back from Home Assistant through an ESPHome
+        // device's BTHome broadcast (climate_setpoint, below).
         climate_screen {
             compatible = "dt-lvgl-screen";
             id = "climate";
@@ -1264,12 +1294,11 @@
 
             climate_page {
                 UI_PAGE_PROPS(UI_TWO_COLUMNS,
-                              <UI_CAPTION_HEIGHT UI_GRID_FR UI_CAPTION_HEIGHT
+                              <UI_CAPTION_HEIGHT UI_STEPPER_HEIGHT UI_CAPTION_HEIGHT
                                UI_GRID_FR UI_GRID_FR>)
 
-                UI_CAPTION(climate_temperature_caption, 0, 0, 2, "Temperature, 0.5\xc2\xb0 steps")
-                UI_TILE(climate_cooler, 0, 1, 1, UI_ICON_MINUS, cyan, "Cooler", ui_tile_style)
-                UI_TILE(climate_warmer, 1, 1, 1, UI_ICON_PLUS, orange, "Warmer", ui_tile_style)
+                UI_CAPTION(climate_temperature_caption, 0, 0, 2, "Temperature")
+                UI_VALUE_STEPPER(climate_temperature, 1, climate_cooler, climate_warmer)
 
                 UI_CAPTION(climate_mode_caption, 0, 2, 2, "Mode")
                 UI_TILE(climate_heat, 0, 3, 1, UI_ICON_FIRE, orange, "Heat", ui_tile_style)
@@ -1286,8 +1315,8 @@
                          iris_bedroom, "Iris", marcus_bedroom, "Marcus")
 
         UI_VACUUM_SCREEN(chester, "Chester",
-                         kitchen, "Kitchen", play_room, "Playroom",
-                         living_room, "Living room", front_door, "Front door")
+                         kitchen, "Kitchen", play_room, "Play Room",
+                         living_room, "Living Room", front_door, "Front Door")
 
         // Moves the host's mouse pointer. src/touchpad.c reads touches that
         // start on touchpad_area while this screen is shown; LVGL itself
@@ -1443,5 +1472,28 @@
                              &more_wireless_icon &climate_wireless_icon
                              &rosie_wireless_icon &chester_wireless_icon
                              &touchpad_wireless_icon>;
+    };
+};
+
+/ {
+    // The ESPHome device that broadcasts Home Assistant states over BTHome
+    // for the remote to show (src/bthome_observer.c, and
+    // home_assistant/esphome_bthome_states.yaml for its side). Its address is
+    // printed in its log at boot, and by tools/bthome_monitor.py.
+    hvac_esp: hvac_esp {
+        compatible = "universal-remote,bthome-device";
+        address = [F0 08 D1 49 D4 22];
+        stale-after-ms = <60000>;
+    };
+
+    // The thermostat's setpoint, between the Climate screen's - and + keys:
+    // the ESPHome component's `type: temperature`, object 0x02 (0.01 °C).
+    climate_setpoint {
+        compatible = "universal-remote,bthome-label";
+        device = <&hvac_esp>;
+        object-id = <BTHOME_OBJ_TEMPERATURE>;
+        target = <&climate_temperature_value>;
+        decimals = <1>;
+        format = "%s\xc2\xb0";
     };
 };

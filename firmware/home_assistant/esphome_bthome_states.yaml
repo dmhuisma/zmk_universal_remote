@@ -1,0 +1,59 @@
+# An example of the ESPHome side of the remote's BTHome observer
+# (src/bthome_observer.c): an ESP32 that imports Home Assistant states and
+# broadcasts them as BTHome v2, for the remote to show. Merge it into an
+# ESP32's own config; untested as written.
+#
+# Here it sends the thermostat's setpoint, which the Climate screen shows
+# between its - and + keys (climate_setpoint in
+# boards/shields/universal_remote/universal_remote_ui.dtsi). To show another
+# state, add a sensor here and a universal-remote,bthome-label node (or a C
+# subscription) there.
+#
+# Uses AToom74/esphome-bthome, a fork of dz0ny/esphome-bthome that builds on
+# current ESPHome (2026.7 or later): dz0ny's still derives from ESP32 BLE's
+# GAPEventHandler, which ESPHome has since removed. Then, on the remote's side:
+#
+# - Set hvac_esp's address in the devicetree to this ESP32's Bluetooth
+#   address: `uv run tools/bthome_monitor.py` prints the packets around it
+#   with their addresses.
+# - `type: temperature` is object 0x02 (0.01 °C), climate_setpoint's
+#   object-id.
+# - Leave encryption off: the observer doesn't decrypt.
+#
+# Timing: the component advertises every 1 s at best (min_interval and
+# max_interval can't go lower). Most of the time the remote listens only in
+# short windows, and can miss a single advertisement, so it listens
+# continuously for a few seconds after waking and after each button press
+# (bthome_observer_boost() in include/bthome_observer.h). On a change,
+# advertise_immediately sends the new value at once: the setpoint changed by
+# the remote's - and + keys arrives while it is listening. A change made
+# elsewhere, such as from a phone, can take 10 s or so to show.
+#
+# Leave retransmit_count unset. The component drops a change that arrives
+# while it is still repeating the last one, and keeps advertising the old
+# value until the next change.
+#
+# Give each state its own object type (temperature for the setpoint,
+# temperature_01 for a room temperature, and so on) rather than two of one
+# type told apart by index: an immediate packet carries only the sensor that
+# changed, so there the second temperature would arrive as the first.
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/AToom74/esphome-bthome
+      ref: main
+    components: [bthome]
+
+sensor:
+  # The climate entity's target temperature, from Home Assistant's API.
+  - platform: homeassistant
+    id: thermostat_setpoint
+    entity_id: climate.home_zone_1
+    attribute: temperature
+
+bthome:
+  sensors:
+    - type: temperature
+      id: thermostat_setpoint
+      advertise_immediately: true

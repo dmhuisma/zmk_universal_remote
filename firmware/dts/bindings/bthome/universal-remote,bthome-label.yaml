@@ -1,0 +1,57 @@
+description: |
+  Shows a value a BTHome device sends in a dt-lvgl label (src/bthome_label.c).
+  The value is formatted with `decimals` places, put into `format` where its
+  %s is, and written to the label each time it changes. Until a value arrives,
+  and while the device is out of touch, the label shows `stale-text`; give the
+  label the same text in the devicetree so it starts that way.
+
+    climate_setpoint {
+        compatible = "universal-remote,bthome-label";
+        device = <&hvac_esp>;
+        object-id = <BTHOME_OBJ_TEMPERATURE>;  // <dt-bindings/bthome.h>
+        target = <&climate_temperature_value>;
+        decimals = <1>;
+        format = "%s\xc2\xb0";
+    };
+
+compatible: "universal-remote,bthome-label"
+
+properties:
+  device:
+    type: phandle
+    required: true
+    description: The universal-remote,bthome-device that sends the value.
+
+  object-id:
+    type: int
+    required: true
+    description: The BTHome object ID, a BTHOME_OBJ_* from <dt-bindings/bthome.h>.
+
+  index:
+    type: int
+    default: 0
+    description: |
+      Which object with this ID, when a packet has more than one: 0 for the
+      first, 1 for the second.
+
+  target:
+    type: phandle
+    required: true
+    description: The dt-lvgl-label to write to.
+
+  decimals:
+    type: int
+    default: 0
+    description: Decimal places to show, rounded half away from zero. At most 9.
+
+  format:
+    type: string
+    default: "%s"
+    description: |
+      A printf format with one %s, for the formatted value. A literal percent
+      sign is %%.
+
+  stale-text:
+    type: string
+    default: "--"
+    description: What the label shows while there is no current value.

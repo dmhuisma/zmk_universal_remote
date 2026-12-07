@@ -18,7 +18,13 @@
 
 #include <dt_lvgl.h>
 
+#include <dt-bindings/bthome.h>
+
 #include "bthome.h"
+
+#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_BTHOME_OBSERVER)
+#include "bthome_observer.h"
+#endif
 
 LOG_MODULE_REGISTER(bthome, CONFIG_ZMK_LOG_LEVEL);
 
@@ -35,11 +41,6 @@ LOG_MODULE_REGISTER(bthome, CONFIG_ZMK_LOG_LEVEL);
 #define BTHOME_UUID 0xfcd2
 // BTHome v2, unencrypted, sent on events rather than at a regular interval.
 #define BTHOME_DEVICE_INFO 0x44
-
-#define BTHOME_ID_PACKET_ID 0x00
-#define BTHOME_ID_BATTERY 0x01
-#define BTHOME_ID_VOLTAGE 0x0C
-#define BTHOME_ID_DIMMER 0x3C
 
 #define BTHOME_DIMMER_ROTATE_LEFT 0x01
 #define BTHOME_DIMMER_ROTATE_RIGHT 0x02
@@ -77,10 +78,10 @@ struct bthome_press {
 static struct bthome_payload payload = {
     .uuid = {BT_UUID_16_ENCODE(BTHOME_UUID)},
     .device_info = BTHOME_DEVICE_INFO,
-    .packet_id_type = BTHOME_ID_PACKET_ID,
-    .battery_type = BTHOME_ID_BATTERY,
-    .voltage_type = BTHOME_ID_VOLTAGE,
-    .dimmer_type = BTHOME_ID_DIMMER,
+    .packet_id_type = BTHOME_OBJ_PACKET_ID,
+    .battery_type = BTHOME_OBJ_BATTERY,
+    .voltage_type = BTHOME_OBJ_VOLTAGE,
+    .dimmer_type = BTHOME_OBJ_DIMMER,
 };
 
 // The service data length is set for each packet.
@@ -247,6 +248,11 @@ static void bthome_queue_press(uint8_t direction, uint8_t button)
     }
 
     k_work_reschedule(&bthome_send_work, K_NO_WAIT);
+
+#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_BTHOME_OBSERVER)
+    // The press may change a state the remote shows: listen closely for it.
+    bthome_observer_boost(CONFIG_UNIVERSAL_REMOTE_BTHOME_OBSERVER_PRESS_BOOST_MS);
+#endif
 }
 
 void bthome_send_button(uint8_t button, bool long_press)

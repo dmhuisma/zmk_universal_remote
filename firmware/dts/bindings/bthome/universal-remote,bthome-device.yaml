@@ -1,0 +1,40 @@
+description: |
+  A device whose BTHome v2 advertisements the remote listens to
+  (src/bthome_observer.c), such as an ESPHome device that broadcasts Home
+  Assistant states. Subscriptions name it to get the values it sends: in C
+  with BTHOME_OBSERVER_DEVICE(node_id) (include/bthome_observer.h), or from a
+  universal-remote,bthome-label node.
+
+    hvac_esp: hvac_esp {
+        compatible = "universal-remote,bthome-device";
+        address = [AA BB CC DD EE FF];
+    };
+
+compatible: "universal-remote,bthome-device"
+
+properties:
+  address:
+    type: uint8-array
+    required: true
+    description: |
+      The device's Bluetooth address, 6 bytes, as printed: AA:BB:CC:DD:EE:FF
+      is [AA BB CC DD EE FF].
+
+  address-type:
+    type: string
+    default: "any"
+    enum:
+      - "public"
+      - "random"
+      - "any"
+    description: |
+      Which kind of address it advertises from. "any" matches either.
+
+  stale-after-ms:
+    type: int
+    default: 60000
+    description: |
+      How long the device can go unheard, while the remote is awake and
+      listening, before its values count as stale: subscriptions are then
+      called with no value, and labels show their stale-text. 0 never makes
+      them stale.
