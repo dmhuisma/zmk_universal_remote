@@ -12,8 +12,10 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/byteorder.h>
 
+#include <zmk/activity.h>
 #include <zmk/battery.h>
 #include <zmk/event_manager.h>
+#include <zmk/events/activity_state_changed.h>
 #include <zmk/events/battery_state_changed.h>
 
 #include <dt_lvgl.h>
@@ -37,6 +39,11 @@ LOG_MODULE_REGISTER(bthome, CONFIG_ZMK_LOG_LEVEL);
 // Assistant fires these as bthome_ble_event, with the button number in
 // event_properties.steps. Every packet also carries the battery level and
 // voltage, and a battery change on its own sends a packet without an event.
+//
+// Nothing is advertised while ZMK is idle (light sleep), so that the radio
+// only keeps the connection: going idle stops an advertisement still
+// running, and a battery change then waits for the remote to wake. A press
+// is sent at once, as it wakes the remote anyway.
 
 #define BTHOME_UUID 0xfcd2
 // BTHome v2, unencrypted, sent on events rather than at a regular interval.
@@ -159,6 +166,20 @@ static void bthome_send(struct k_work *work)
     struct bthome_press press;
     bool has_press = k_msgq_peek(&bthome_presses, &press) == 0;
 
+    // Idle: stop, and leave battery_changed set for the wake.
+    if (!has_press && zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) {
+        if (atomic_get(&advertising)) {
+            int err = bt_le_ext_adv_stop(adv);
+            if (err < 0) {
+                LOG_WRN("Could not stop the BTHome advertisement: %d", err);
+                return;
+            }
+
+            atomic_clear(&advertising);
+        }
+        return;
+    }
+
     if (atomic_get(&advertising)) {
         // A press cuts a battery-only packet short, as its own packet carries
         // the battery too. Anything else waits for bthome_adv_sent().
@@ -213,6 +234,8 @@ static void bthome_send(struct k_work *work)
         LOG_ERR("Could not set the BTHome advertising data: %d", err);
         return;
     }
+
+    LOG_DBG("BTHome packet %u (%s)", payload.packet_id, has_press ? "press" : "battery");
 
     advertising_press = has_press;
     atomic_set(&advertising, true);
@@ -305,18 +328,22 @@ static void bthome_ui_event(const struct dt_lvgl_event *event, void *user_data)
     }
 }
 
-static int bthome_battery_listener(const zmk_event_t *eh)
+// A battery change is sent, or held until the wake. Going idle stops an
+// advertisement; waking sends a held battery change.
+static int bthome_listener(const zmk_event_t *eh)
 {
-    ARG_UNUSED(eh);
+    if (as_zmk_battery_state_changed(eh) != NULL) {
+        atomic_set(&battery_changed, true);
+    }
 
-    atomic_set(&battery_changed, true);
     k_work_reschedule(&bthome_send_work, K_NO_WAIT);
 
     return ZMK_EV_EVENT_BUBBLE;
 }
 
-ZMK_LISTENER(bthome, bthome_battery_listener);
+ZMK_LISTENER(bthome, bthome_listener);
 ZMK_SUBSCRIPTION(bthome, zmk_battery_state_changed);
+ZMK_SUBSCRIPTION(bthome, zmk_activity_state_changed);
 
 static struct dt_lvgl_event_callback bthome_event_callback;
 
