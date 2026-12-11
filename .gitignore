@@ -12,3 +12,7 @@ case/output/
 .vscode/settings.json
 
 .claude/
+
+firmware/tests/
+
+.mcp.json

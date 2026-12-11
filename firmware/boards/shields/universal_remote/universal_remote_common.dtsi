@@ -101,12 +101,12 @@
     // The pad is about 154 px wide, so it moves the pointer 3 host pixels
     // per panel pixel.
     split_inputs {
-        touchpad_split@0 {
+        touchpad_split@1 {
             device = <&touchpad>;
             input-processors = <&pointer_accel &zip_xy_scaler 3 1>;
         };
 
-        touchpad_motion_split@1 {
+        touchpad_motion_split@2 {
             device = <&touchpad_motion>;
             input-processors = <&pointer_accel>;
         };

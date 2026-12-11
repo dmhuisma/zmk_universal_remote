@@ -36,9 +36,17 @@ BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1, "Only one motion point
 // few milliamps its gyroscope draws.
 //
 // A gyroscope reads slightly off zero even when still, by up to 20 deg/s on
-// the MPU6050, which would make the pointer drift. That offset is measured
-// each time the gyroscope starts, before the pointer moves, and then follows
-// the gyroscope while the remote is held still.
+// the MPU6050, which would make the pointer drift. That offset can only be
+// measured while the remote is still, as on a table: which way up it lies
+// makes no difference, but a hand is never still enough. So it is measured
+// whenever the remote is found still, and saved:
+//  - On the way into light sleep with Tilt on, after the remote has gone
+//    untouched for CONFIG_ZMK_IDLE_TIMEOUT and most likely been put down.
+//  - While the Touchpad screen is shown, whenever the remote rests.
+// The gyroscope starts from the saved offset, so the pointer moves at once and
+// a hand-held remote does not need calibrating. Only with no saved offset yet
+// does it start from one measured in the hand, which the next still moment
+// puts right.
 //
 // All MPU6050 access is on the system work queue, which is also where ZMK
 // decides to sleep: src/sleep.c then arms the MPU6050 to wake the remote, and
@@ -82,22 +90,24 @@ BUILD_ASSERT(X_AXIS != Y_AXIS, "x-axis and y-axis must be different gyroscope ax
 
 // The gyroscope takes about 30 ms to start, and the filter a little longer.
 #define START_DELAY_MS 100
-// The offset is the mean of this many samples, taken while the remote is
-// still. Readings further apart than CALIBRATE_SPREAD mean it moved.
-#define CALIBRATE_SAMPLES 32
-#define CALIBRATE_SPREAD (3 * COUNTS_PER_DPS_X10 / 10)
-// After this many tries the offset is taken anyway, and tracking corrects it.
+// The readings are taken in blocks of this many samples. In a block whose
+// readings on every axis are no further apart than STILL_SPREAD (0.3 deg/s),
+// the remote was still, and their mean is the offset. A hand turns it by more
+// than that, and a turn meant to move the pointer by far more, so how far it
+// is off does not matter: unlike a test against the offset, this still finds
+// stillness when the offset is wrong.
+#define BLOCK_SAMPLES 32
+#define STILL_SPREAD (3 * COUNTS_PER_DPS_X10 / 10)
+// With no saved offset, after this many blocks that were not still the
+// offset is taken from a block anyway, so the pointer moves.
 #define CALIBRATE_TRIES 3
-
-// While every axis stays within STILL_THRESHOLD of the offset for
-// STILL_SAMPLES samples, the remote is still, and the offset eases towards
-// the readings by 1/TRACK_DIVISOR a sample.
-#define STILL_THRESHOLD (3 * COUNTS_PER_DPS_X10 / 20)
-#define STILL_SAMPLES 25
-#define TRACK_DIVISOR 64
 
 // The offset is kept in sixteenths of a count.
 #define BIAS_SCALE 16
+
+// A still offset this far (0.2 deg/s) from the saved one, on any axis, is
+// saved in its place. Smaller changes are not worth a flash write.
+#define SAVE_CHANGE (COUNTS_PER_DPS_X10 / 50 * BIAS_SCALE)
 
 #define DEADZONE_COUNTS (DEADZONE_MDPS * COUNTS_PER_DPS_X10 / 10000)
 
@@ -118,17 +128,25 @@ static atomic_t touching;
 static atomic_t touch_lifted_ms;
 static atomic_t asleep;
 
+struct block {
+    int count;
+    int32_t sum[3];
+    int16_t min[3];
+    int16_t max[3];
+};
+
+// The last offset measured while still, from settings at boot. The system
+// work queue uses these, and the light sleep thread once suspended.
+static bool have_saved_bias;
+static int32_t saved_bias[3];
+
 // Only the system work queue uses these.
 static bool running;
 static bool parked;
 static bool calibrated;
 static int calibrate_tries;
-static int calibrate_count;
-static int32_t calibrate_sum[3];
-static int16_t calibrate_min[3];
-static int16_t calibrate_max[3];
+static struct block block;
 static int32_t bias[3];
-static int still_count;
 static int64_t last_sample_ms;
 // Pointer movement still to send, in 1/(COUNTS_PER_DPS_X10 * 100) pixels.
 static int64_t remainder_x;
@@ -190,66 +208,102 @@ static int mpu6050_read_gyro(int16_t gyro[3])
     return 0;
 }
 
-static void calibrate_reset(void)
+// True once the block is full.
+static bool block_add(struct block *b, const int16_t gyro[3])
 {
-    calibrate_count = 0;
-    memset(calibrate_sum, 0, sizeof(calibrate_sum));
+    for (int i = 0; i < 3; i++) {
+        b->sum[i] += gyro[i];
+        if (b->count == 0 || gyro[i] < b->min[i]) {
+            b->min[i] = gyro[i];
+        }
+        if (b->count == 0 || gyro[i] > b->max[i]) {
+            b->max[i] = gyro[i];
+        }
+    }
+
+    return ++b->count >= BLOCK_SAMPLES;
 }
 
-// True once the offset is known.
-static bool calibrate(const int16_t gyro[3])
+static bool block_still(const struct block *b)
 {
     for (int i = 0; i < 3; i++) {
-        calibrate_sum[i] += gyro[i];
-        if (calibrate_count == 0 || gyro[i] < calibrate_min[i]) {
-            calibrate_min[i] = gyro[i];
-        }
-        if (calibrate_count == 0 || gyro[i] > calibrate_max[i]) {
-            calibrate_max[i] = gyro[i];
+        if (b->max[i] - b->min[i] > STILL_SPREAD) {
+            return false;
         }
     }
-
-    if (++calibrate_count < CALIBRATE_SAMPLES) {
-        return false;
-    }
-
-    bool moved = false;
-    for (int i = 0; i < 3; i++) {
-        if (calibrate_max[i] - calibrate_min[i] > CALIBRATE_SPREAD) {
-            moved = true;
-        }
-    }
-
-    if (moved && ++calibrate_tries < CALIBRATE_TRIES) {
-        calibrate_reset();
-        return false;
-    }
-
-    for (int i = 0; i < 3; i++) {
-        bias[i] = calibrate_sum[i] * BIAS_SCALE / CALIBRATE_SAMPLES;
-    }
-    LOG_DBG("Gyroscope offset %d %d %d (/16)%s", bias[0], bias[1], bias[2],
-            moved ? ", taken while moving" : "");
-
     return true;
 }
 
-static void track_bias(const int16_t gyro[3])
+// In sixteenths of a count.
+static void block_mean(const struct block *b, int32_t mean[3])
 {
     for (int i = 0; i < 3; i++) {
-        if (abs(gyro[i] * BIAS_SCALE - bias[i]) > STILL_THRESHOLD * BIAS_SCALE) {
-            still_count = 0;
-            return;
+        mean[i] = b->sum[i] * BIAS_SCALE / b->count;
+    }
+}
+
+// Keeps an offset measured while still, if it differs enough from the saved
+// one to be worth saving. True if it should be saved.
+static bool remember_bias(const int32_t still_bias[3])
+{
+    bool changed = !have_saved_bias;
+
+    for (int i = 0; i < 3; i++) {
+        if (abs(still_bias[i] - saved_bias[i]) > SAVE_CHANGE) {
+            changed = true;
         }
     }
 
-    if (still_count < STILL_SAMPLES) {
-        still_count++;
-        return;
+    if (changed) {
+        memcpy(saved_bias, still_bias, sizeof(saved_bias));
+        have_saved_bias = true;
     }
 
-    for (int i = 0; i < 3; i++) {
-        bias[i] += (gyro[i] * BIAS_SCALE - bias[i]) / TRACK_DIVISOR;
+    return changed;
+}
+
+static void save_bias(void)
+{
+    int err = settings_save_one("motion/bias", saved_bias, sizeof(saved_bias));
+
+    if (err < 0) {
+        LOG_ERR("Could not save the gyroscope offset: %d", err);
+    } else {
+        LOG_INF("Saved gyroscope offset %d %d %d (/16)", saved_bias[0], saved_bias[1],
+                saved_bias[2]);
+    }
+}
+
+static void save_bias_handler(struct k_work *work)
+{
+    ARG_UNUSED(work);
+
+    save_bias();
+}
+
+static K_WORK_DEFINE(save_bias_work, save_bias_handler);
+
+// Each full block: if the remote was still, its mean is the offset from now
+// on. With no offset yet, after CALIBRATE_TRIES blocks it is taken anyway.
+static void block_done(void)
+{
+    int32_t mean[3];
+    bool still = block_still(&block);
+
+    block_mean(&block, mean);
+    memset(&block, 0, sizeof(block));
+
+    if (still) {
+        memcpy(bias, mean, sizeof(bias));
+        calibrated = true;
+        if (remember_bias(mean)) {
+            k_work_submit(&save_bias_work);
+        }
+    } else if (!calibrated && ++calibrate_tries >= CALIBRATE_TRIES) {
+        memcpy(bias, mean, sizeof(bias));
+        calibrated = true;
+        LOG_DBG("Gyroscope offset %d %d %d (/16), taken while moving", bias[0], bias[1],
+                bias[2]);
     }
 }
 
@@ -342,13 +396,13 @@ static void sample_handler(struct k_work *work)
     int64_t elapsed_ms = MIN(now - last_sample_ms, MAX_SAMPLE_MS);
     last_sample_ms = now;
 
-    if (!calibrated) {
-        calibrated = calibrate(gyro);
-        return;
+    if (block_add(&block, gyro)) {
+        block_done();
     }
 
-    track_bias(gyro);
-    move_pointer(gyro, elapsed_ms);
+    if (calibrated) {
+        move_pointer(gyro, elapsed_ms);
+    }
 }
 
 // Starts or stops the gyroscope to match the screen and the toggle.
@@ -371,10 +425,11 @@ static void update_handler(struct k_work *work)
         }
         running = true;
         parked = false;
-        calibrated = false;
+        // From the saved offset, the pointer moves from the first sample.
+        calibrated = have_saved_bias;
+        memcpy(bias, saved_bias, sizeof(bias));
         calibrate_tries = 0;
-        calibrate_reset();
-        still_count = 0;
+        memset(&block, 0, sizeof(block));
         remainder_x = 0;
         remainder_y = 0;
         last_sample_ms = k_uptime_get();
@@ -403,6 +458,45 @@ static void suspend_handler(struct k_work *work)
 
 static K_WORK_DEFINE(suspend_work, suspend_handler);
 
+// On the caller's thread, once the system work queue is done with the MPU6050:
+// one block of samples, and if the remote lay still, its offset is saved. It
+// has gone untouched for the idle timeout, so it most likely lies on a table.
+static void calibrate_at_rest(void)
+{
+    struct block rest = {0};
+    int16_t gyro[3];
+    int err = mpu6050_start();
+
+    if (err == 0) {
+        k_msleep(START_DELAY_MS);
+        do {
+            err = mpu6050_read_gyro(gyro);
+            if (err < 0) {
+                break;
+            }
+            k_msleep(SAMPLE_PERIOD_MS);
+        } while (!block_add(&rest, gyro));
+    }
+
+    if (err < 0) {
+        LOG_WRN("Could not measure the gyroscope at rest: %d", err);
+    } else if (block_still(&rest)) {
+        int32_t mean[3];
+
+        block_mean(&rest, mean);
+        // Saved on the system work queue, with stack to spare for it.
+        if (remember_bias(mean)) {
+            k_work_submit(&save_bias_work);
+        }
+    }
+
+    // Light sleep arms wake-on-motion next, starting from here.
+    err = mpu6050_park();
+    if (err < 0) {
+        LOG_WRN("Could not put the MPU6050 to sleep: %d", err);
+    }
+}
+
 void motion_pointer_suspend(void)
 {
     struct k_work_sync sync;
@@ -414,6 +508,14 @@ void motion_pointer_suspend(void)
     k_work_submit(&suspend_work);
     k_work_flush(&suspend_work, &sync);
     k_work_cancel_delayable_sync(&sample_work, &sync);
+    // It reads saved_bias, which calibrate_at_rest() writes.
+    k_work_flush(&save_bias_work, &sync);
+
+    // Only for Tilt, which is all the offset is for. About half a second of
+    // the gyroscope's few milliamps.
+    if (atomic_get(&enabled)) {
+        calibrate_at_rest();
+    }
 }
 
 static void resume_handler(struct k_work *work)
@@ -492,6 +594,22 @@ static struct dt_lvgl_event_callback toggle_callback;
 
 static int motion_settings_set(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg)
 {
+    if (strcmp(key, "bias") == 0) {
+        if (len != sizeof(saved_bias)) {
+            return -EINVAL;
+        }
+
+        int err = read_cb(cb_arg, saved_bias, sizeof(saved_bias));
+        if (err < 0) {
+            return err;
+        }
+
+        have_saved_bias = true;
+        LOG_DBG("Saved gyroscope offset %d %d %d (/16)", saved_bias[0], saved_bias[1],
+                saved_bias[2]);
+        return 0;
+    }
+
     if (strcmp(key, "enabled") != 0) {
         return -ENOENT;
     }

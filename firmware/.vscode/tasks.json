@@ -5,9 +5,9 @@
     "env": {
       "ZEPHYR_SDK_INSTALL_DIR": "/opt/zephyr-sdk-0.17.0",
 
-      "REMOTE_SHIELD": "universal_remote",
-      // "REMOTE_SHIELD": "universal_remote_rev2",
-      "DONGLE_MODE": "n",
+      // "REMOTE_SHIELD": "universal_remote",
+      "REMOTE_SHIELD": "universal_remote_rev2",
+      "DONGLE_MODE": "y",
       "USB_LOGGING": "n"
     }
   },

@@ -1,0 +1,55 @@
+diff --git a/app/src/split/bluetooth/central.c b/app/src/split/bluetooth/central.c
+index b4b61ce7..ad66fd19 100644
+--- a/app/src/split/bluetooth/central.c
++++ b/app/src/split/bluetooth/central.c
+@@ -535,6 +535,26 @@ static void update_peripherals_selected_physical_layout(struct k_work *_work) {
+ K_WORK_DEFINE(update_peripherals_selected_layouts_work,
+               update_peripherals_selected_physical_layout);
+ 
++#if IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
++// Zephyr passes every attribute of a response to the discovery callback, then
++// continues from the last one with the same discovery type, ignoring any
++// start handle set in between. Once the input split discovery switches what
++// it looks for, it has to stop and start a new discovery, or the rest of the
++// response is handled as the wrong kind of attribute and the discovery
++// resumes past attributes it never looked at. One response holds several
++// characteristics or descriptors with an ATT MTU above 23, and the CCCs of
++// two input splits on one peripheral at any MTU.
++static uint8_t restart_input_split_discovery(struct bt_conn *conn,
++                                             struct bt_gatt_discover_params *params) {
++    int err = bt_gatt_discover(conn, params);
++    if (err < 0) {
++        LOG_ERR("Failed to continue discovery (err %d)", err);
++    }
++
++    return BT_GATT_ITER_STOP;
++}
++#endif // IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
++
+ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
+                                                  const struct bt_gatt_attr *attr,
+                                                  struct bt_gatt_discover_params *params) {
+@@ -601,6 +621,7 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
+                 slot->discover_params.uuid = gatt_ccc_uuid;
+                 slot->discover_params.start_handle = attr->handle;
+                 slot->discover_params.type = BT_GATT_DISCOVER_STD_CHAR_DESC;
++                return restart_input_split_discovery(conn, &slot->discover_params);
+             }
+ #endif // IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
+         } else if (bt_uuid_cmp(chrc_uuid,
+@@ -659,6 +680,7 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
+                 slot->discover_params.start_handle = attr->handle + 1;
+                 slot->discover_params.type = BT_GATT_DISCOVER_STD_CHAR_DESC;
+             }
++            return restart_input_split_discovery(conn, &slot->discover_params);
+         } else if (bt_uuid_cmp(slot->discover_params.uuid, BT_UUID_GATT_CPF) == 0) {
+             LOG_DBG("Found input CPF descriptor");
+             struct bt_gatt_cpf *cpf = attr->user_data;
+@@ -680,6 +702,7 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
+             slot->discover_params.uuid = NULL;
+             slot->discover_params.start_handle = attr->handle + 1;
+             slot->discover_params.type = BT_GATT_DISCOVER_CHARACTERISTIC;
++            return restart_input_split_discovery(conn, &slot->discover_params);
+         }
+ #endif // IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
+         break;

@@ -15,7 +15,9 @@ void motion_pointer_set_touching(bool touching);
 
 // Light sleep (src/light_sleep.c), which needs the MPU6050 to itself. Suspend
 // stops the gyroscope and returns once nothing here touches the MPU6050; not
-// from the system work queue. Resume, once the I2C bus works again, starts the
+// from the system work queue. With Tilt on, it first measures and saves the
+// gyroscope's offset if the remote lies still, which takes about half a
+// second. Resume, once the I2C bus works again, starts the
 // gyroscope again if it is wanted, or parks the MPU6050.
 void motion_pointer_suspend(void);
 void motion_pointer_resume(void);

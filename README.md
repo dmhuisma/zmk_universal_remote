@@ -14,7 +14,7 @@ This repository contains the PCB, the 3D-printable case and the [ZMK](https://zm
 - **Quiet, soft-feeling buttons:** the remote uses Alps **SKPMAME010** tactile switches, which give soft tactile feedback instead of the loud clicks of cheaper remotes.
 - **Touchscreen:** a 1.9" 170×320 capacitive touch LCD (Waveshare, ST7789V2 / CST816S) with a tabbed UI built with LVGL.
 - **Home Assistant control over BTHome:** touchscreen buttons send BTHome Bluetooth advertisements, which nearby ESPHome Bluetooth proxies pick up. Taps and long presses are separate events.
-- **Touchpad and air mouse:** the Touchpad screen controls the PC's mouse pointer. On that screen, tilting the remote also moves the pointer, using the accelerometer.
+- **Touchpad and air mouse:** the Touchpad screen controls the PC's mouse pointer. On that screen, tilting the remote also moves the pointer, using the gyroscope.
 - **USB dongle connection:** optionally, a USB dongle (makerdiary nRF52840 MDK USB Dongle) plugged into the PC connects to the remote quickly and easily. The remote can still be built to connect to the PC on its own. *(Not tested on hardware yet.)*
 - **Infrared TX and RX:** two IR LEDs (wide and narrow beam) control TVs and other devices that aren't part of the smart home. A TSOP38238 receiver can learn codes from existing remotes.
 - **Light sleep:** when idle, the remote cuts power to the screen, touch and light sensor as deep sleep does, but stays connected over Bluetooth, so the button that wakes it is sent at once. Deep sleep (System OFF) is still available with `CONFIG_ZMK_SLEEP=y`, at the cost of losing that first button.

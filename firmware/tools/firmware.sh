@@ -44,7 +44,7 @@ REMOTE_BOARD="nice_nano//zmk"
 REMOTE_UF2_BOARD_ID="nRF52840-nicenano"
 DONGLE_BOARD="nrf52840_mdk_usb_dongle"
 # The Board-ID line of INFO_UF2.TXT on the dongle's bootloader drive.
-DONGLE_UF2_BOARD_ID="nRF52840-MDK-Dongle"
+DONGLE_UF2_BOARD_ID="nRF52840-MDK-USB-DONGLE"
 
 usage() {
     sed -n '8,16p' "$0" | sed 's/^# \{0,1\}//' >&2
