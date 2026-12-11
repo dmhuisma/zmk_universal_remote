@@ -1,0 +1,25 @@
+description: |
+  Taps a key position when a dt-lvgl button is clicked (src/ui_keys.c), so a
+  touchscreen button sends whatever universal_remote.keymap binds at that
+  position, such as an IR code. The position is a matrix cell with no switch
+  (universal_remote_layers.h). Leave the button out of bthome-buttons, or a
+  click does both.
+
+    tv_input_key {
+        compatible = "universal-remote,ui-key";
+        button = <&tv_input>;
+        key-position = <KEY_TV_INPUT>;
+    };
+
+compatible: "universal-remote,ui-key"
+
+properties:
+  button:
+    type: phandle
+    required: true
+    description: The dt-lvgl button whose click taps the key.
+
+  key-position:
+    type: int
+    required: true
+    description: The key position to tap, a KEY_* from universal_remote_layers.h.

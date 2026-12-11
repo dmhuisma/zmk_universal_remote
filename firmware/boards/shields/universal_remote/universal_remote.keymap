@@ -7,10 +7,12 @@
 #include "universal_remote_layers.h"
 
 // placeholders
-#define IR_TV_CUSTOMER 0x02fd
-#define IR_TV_POWER 0x48b7
-#define IR_TV_VOL_UP 0x58a7
-#define IR_TV_VOL_DN 0x7887
+#define IR_TV_CUSTOMER          0x20df
+#define IR_SOUNDBAR_CUSTOMER    0x5d05
+#define IR_TV_POWER             0x10ef
+#define IR_TV_SOURCE            0xd02f
+#define IR_SOUNDBAR_VOL_UP      0xc03f
+#define IR_SOUNDBAR_VOL_DN      0x40bf
 
 #define IR_KEY(key, label, customer, data)                                     \
     ZMK_MACRO(key,                                                             \
@@ -23,8 +25,9 @@
 / {
     macros {
         IR_KEY(ir_power, "IR Power", IR_TV_CUSTOMER, IR_TV_POWER)
-        IR_KEY(ir_vol_up, "IR Vol Up", IR_TV_CUSTOMER, IR_TV_VOL_UP)
-        IR_KEY(ir_vol_dn, "IR Vol Down", IR_TV_CUSTOMER, IR_TV_VOL_DN)
+        IR_KEY(ir_source, "IR Source", IR_TV_CUSTOMER, IR_TV_SOURCE)
+        IR_KEY(ir_vol_up, "IR Vol Up", IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_UP)
+        IR_KEY(ir_vol_dn, "IR Vol Down", IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_DN)
     };
 
     keymap {
@@ -39,7 +42,9 @@
                 &kp LG(M)                       &ir_vol_dn
                 &kp LMETA                       &ir_power
                 // KEY_TOUCHPAD_SCREEN: held while the Touchpad screen is shown
-                                &mo LAYER_MOUSE
+                &mo LAYER_MOUSE
+                // KEY_TV_INPUT: the TV screen's Input tile
+                &ir_source
             >;
         };
 
@@ -52,7 +57,8 @@
                 &trans                          &trans
                 &trans                          &trans
                 &mkp RCLK                       &trans
-                                &trans
+                &trans
+                &trans
             >;
         };
     };

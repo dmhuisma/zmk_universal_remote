@@ -23,6 +23,8 @@
             // Not a switch: held while the Touchpad screen is shown
             // (KEY_TOUCHPAD_SCREEN in universal_remote_layers.h).
             , <&key_physical_attrs 100 100  100  800       0     0     0>
+            // Not a switch: the TV screen's Input tile (KEY_TV_INPUT).
+            , <&key_physical_attrs 100 100    0  950       0     0     0>
             ;
     };
 };

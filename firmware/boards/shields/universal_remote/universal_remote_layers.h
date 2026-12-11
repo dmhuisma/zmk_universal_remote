@@ -13,3 +13,10 @@
 // A key press rather than a direct layer change, so it reaches the keymap
 // wherever that runs: on the remote, or on the dongle in dongle mode.
 #define KEY_TOUCHPAD_SCREEN 11
+
+// Key positions the UI's buttons press (src/ui_keys.c), so a touchscreen
+// button can send what the keymap binds there, such as an IR code. Like
+// KEY_TOUCHPAD_SCREEN, they are matrix cells with no switch, after the
+// switches in the matrix transform (universal_remote.dtsi), and they reach
+// the keymap wherever it runs. The TV screen's Input tile:
+#define KEY_TV_INPUT 12

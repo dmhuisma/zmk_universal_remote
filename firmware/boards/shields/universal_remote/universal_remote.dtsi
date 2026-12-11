@@ -21,11 +21,12 @@
     default_transform: keymap_transform0 {
         compatible = "zmk,matrix-transform";
         columns = <3>;
-        rows = <4>;
+        rows = <5>;
 
         // Top to bottom: the D-pad (SW1; SW8, SW5, SW9; SW4), then the
-        // pairs SW6/SW7, SW2/SW3 and SW10/SW11. Last, RC(3,2), a cell with
-        // no switch: KEY_TOUCHPAD_SCREEN (universal_remote_layers.h).
+        // pairs SW6/SW7, SW2/SW3 and SW10/SW11. Then cells with no switch,
+        // which only the firmware presses (universal_remote_layers.h):
+        // RC(3,2), KEY_TOUCHPAD_SCREEN, and RC(4,0), KEY_TV_INPUT.
         map = <
                     RC(0,0)
             RC(3,1) RC(0,1) RC(0,2)
@@ -34,6 +35,7 @@
             RC(1,0)         RC(2,0)
             RC(1,2)         RC(2,2)
                     RC(3,2)
+            RC(4,0)
         >;
     };
 
