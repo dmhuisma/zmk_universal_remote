@@ -10,8 +10,8 @@ description: |
   power 1/2.5 (src/brightness.c), so floor-percent = <35> looks 35% as
   bright and is 7% of the duty.
 
-  The dimming only runs with CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS;
-  without it the backlight is driven at ZMK's brightness.
+  With auto brightness turned off on the More screen, the backlight is
+  driven at ZMK's brightness.
 
   Example:
 

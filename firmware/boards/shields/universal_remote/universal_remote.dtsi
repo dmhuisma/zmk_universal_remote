@@ -50,7 +50,7 @@
     };
 
     // Dongle mode: the remote sends its pointer input to the dongle through
-    // these (universal_remote_common.dtsi), and the dongle's listeners
+    // these (universal_remote.overlay), and the dongle's listeners
     // (universal_remote_dongle.overlay) send it to the host. Unused otherwise.
     //
     // The regs start at 1: ZMK's BLE central takes an input slot with reg 0

@@ -17,8 +17,8 @@
 LOG_MODULE_REGISTER(auto_brightness, CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_LOG_LEVEL);
 
 // The screen backlight: an LED device for ZMK's backlight that drives the
-// backlight PWM, and, with CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS, dims it
-// below the brightness ZMK sets as an ambient light sensor reads less light.
+// backlight PWM and dims it below the brightness ZMK sets as an ambient light
+// sensor reads less light.
 // See dts/bindings/led/universal-remote,auto-brightness.yaml.
 //
 // ZMK's brightness stays the setting: it is what the More screen shows and
@@ -39,8 +39,6 @@ static const struct pwm_dt_spec led_pwms[] = {DT_FOREACH_CHILD_SEP(AB_NODE, PWM_
 BUILD_ASSERT(ARRAY_SIZE(led_pwms) == 1, "The auto-brightness node needs exactly one LED child");
 
 static const struct pwm_dt_spec *const backlight = &led_pwms[0];
-
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 
 BUILD_ASSERT(DT_PROP(AB_NODE, floor_percent) >= 0 && DT_PROP(AB_NODE, floor_percent) <= 100,
              "floor-percent must be 0-100");
@@ -76,8 +74,6 @@ static const struct auto_brightness_curve curve = {
 // 100 ms by default, up to 400 ms.
 #define SENSOR_FIRST_READING_MS 450
 
-#endif // IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
-
 static K_MUTEX_DEFINE(lock);
 
 static struct {
@@ -85,7 +81,6 @@ static struct {
     uint8_t level;
     // The factor the backlight is driven at.
     uint16_t factor;
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     // The factor being faded to.
     uint16_t target;
     bool enabled;
@@ -105,24 +100,17 @@ static struct {
     // Where and when the fade to target started.
     uint16_t fade_from;
     int64_t fade_start;
-#endif
 } state = {
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     // Until the first reading, dimmed: brightening a dark screen once the
     // light is known looks better than dimming a bright one.
     .factor = DT_PROP(AB_NODE, floor_percent) * 10,
     .target = DT_PROP(AB_NODE, floor_percent) * 10,
     .enabled = true,
-#else
-    .factor = AUTO_BRIGHTNESS_FACTOR_FULL,
-#endif
 };
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 static K_SEM_DEFINE(wake, 0, 1);
 // Held through each read of the sensor, so its power is only cut between reads.
 static K_MUTEX_DEFINE(sensor_lock);
-#endif
 
 // With lock held.
 static int apply(void)
@@ -148,20 +136,16 @@ static int auto_brightness_set_brightness(const struct device *dev, uint32_t led
 
     k_mutex_lock(&lock, K_FOREVER);
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     if (state.level == 0 && value > 0) {
         state.settled = false;
         state.sample_now = true;
     }
-#endif
     state.level = value;
     int err = apply();
 
     k_mutex_unlock(&lock);
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     k_sem_give(&wake);
-#endif
 
     return err;
 }
@@ -169,8 +153,6 @@ static int auto_brightness_set_brightness(const struct device *dev, uint32_t led
 static const struct led_driver_api auto_brightness_api = {
     .set_brightness = auto_brightness_set_brightness,
 };
-
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 
 // With lock held. Sets the target, and the factor too if it isn't settled;
 // otherwise a fade to it starts from where the factor is.
@@ -392,33 +374,6 @@ static void auto_brightness_thread(void *p1, void *p2, void *p3)
 K_THREAD_DEFINE(auto_brightness_tid, CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_STACK_SIZE,
                 auto_brightness_thread, NULL, NULL, NULL,
                 CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_PRIORITY, 0, 0);
-
-#else // IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
-
-int auto_brightness_set_enabled(const struct device *dev, bool enabled)
-{
-    ARG_UNUSED(dev);
-    ARG_UNUSED(enabled);
-
-    return -ENOTSUP;
-}
-
-bool auto_brightness_is_enabled(const struct device *dev)
-{
-    ARG_UNUSED(dev);
-
-    return false;
-}
-
-int auto_brightness_set_sensor_powered(const struct device *dev, bool powered)
-{
-    ARG_UNUSED(dev);
-    ARG_UNUSED(powered);
-
-    return -ENOTSUP;
-}
-
-#endif // IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 
 static int auto_brightness_init(const struct device *dev)
 {

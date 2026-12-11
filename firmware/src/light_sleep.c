@@ -72,12 +72,10 @@ static const struct gpio_dt_spec imu_int = GPIO_DT_SPEC_GET(DT_PATH(zephyr_user)
 static const struct device *const backlight_pwms[] = {
     DT_FOREACH_CHILD(BACKLIGHT_NODE, BACKLIGHT_PWM)};
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
 #define AUTO_BRIGHTNESS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(universal_remote_auto_brightness)
 static const struct device *const dimmer = DEVICE_DT_GET(AUTO_BRIGHTNESS_NODE);
 static const struct device *const light_sensor =
     DEVICE_DT_GET(DT_PHANDLE(AUTO_BRIGHTNESS_NODE, sensor));
-#endif
 
 #define HAS_MOTION_POINTER DT_HAS_COMPAT_STATUS_OKAY(universal_remote_motion_pointer)
 
@@ -155,7 +153,7 @@ static void imu_int_isr(const struct device *port, struct gpio_callback *cb, gpi
     k_work_submit(&motion_activity_work);
 }
 
-// The INT pin is in the GPIO port's sense-edge-mask (the revision overlays),
+// The INT pin is in the GPIO port's sense-edge-mask (universal_remote.overlay),
 // so this edge interrupt uses the low-power pin sense rather than a GPIOTE
 // channel. INT latches high, so one edge per motion until it is disarmed.
 static int motion_wake_enable(void)
@@ -183,9 +181,7 @@ static void power_down(void)
         LOG_WRN("Could not pause LVGL (%d)", err);
     }
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     auto_brightness_set_sensor_powered(dimmer, false);
-#endif
 
 #if IS_ENABLED(CONFIG_IR_RX)
     // In case idle came in the middle of learning a code. The receiver is on
@@ -215,10 +211,8 @@ static void power_down(void)
     pm_run(touch, PM_DEVICE_ACTION_SUSPEND);
     pm_run(touch, PM_DEVICE_ACTION_TURN_OFF);
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     pm_run(light_sensor, PM_DEVICE_ACTION_SUSPEND);
     pm_run(light_sensor, PM_DEVICE_ACTION_TURN_OFF);
-#endif
 
     // The buses' pins go to their sleep states, released.
     pm_run(spi, PM_DEVICE_ACTION_SUSPEND);
@@ -232,7 +226,7 @@ static void power_down(void)
     gpio_pin_set_dt(&ext_power, 0);
 
     // PWM0 holds the backlight pin high, the backlight off, until VCC is gone,
-    // as in deep sleep (universal_remote_common.dtsi).
+    // as in deep sleep (universal_remote.overlay).
     backlight_pwms_run(PM_DEVICE_ACTION_SUSPEND);
 
     LOG_INF("Light sleep in %lld ms", k_uptime_get() - start);
@@ -286,11 +280,9 @@ static void power_up(void)
     pm_run(touch, PM_DEVICE_ACTION_TURN_ON);
     pm_run(touch, PM_DEVICE_ACTION_RESUME);
 
-#if IS_ENABLED(CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS)
     pm_run(light_sensor, PM_DEVICE_ACTION_TURN_ON);
     pm_run(light_sensor, PM_DEVICE_ACTION_RESUME);
     auto_brightness_set_sensor_powered(dimmer, true);
-#endif
 
 #if IS_ENABLED(CONFIG_IR_RX)
     if (ir_rx_was_enabled) {

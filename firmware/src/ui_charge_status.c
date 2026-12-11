@@ -1,5 +1,4 @@
-// The charge icons in the status bar, on revisions with their own charger
-// (rev 2 on; CONFIG_UNIVERSAL_REMOTE_CHARGE_STATUS).
+// The charge icons in the status bar.
 //
 // Two signals tell the state apart:
 //   - USB power, from the nRF's own VBUS detect (POWER.USBREGSTATUS). It

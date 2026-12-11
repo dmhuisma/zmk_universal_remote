@@ -5,7 +5,7 @@
 #include <zephyr/device.h>
 
 // The auto-brightness dimmer (src/auto_brightness.c): dims the screen
-// backlight in dim light, with CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS.
+// backlight in dim light.
 
 // Turns the dimming on or off. Off, the backlight fades up to the set
 // brightness. On by default; src/brightness.c saves the choice.
@@ -17,6 +17,5 @@ bool auto_brightness_is_enabled(const struct device *dev);
 // sensor set up again (true), for light sleep (src/light_sleep.c). Off, the
 // sensor isn't read, and this waits for a reading under way to finish. Back
 // on, readings start again after the sensor's first integration time. The
-// dimming stays where it was until then. -ENOTSUP without
-// CONFIG_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS.
+// dimming stays where it was until then.
 int auto_brightness_set_sensor_powered(const struct device *dev, bool powered);

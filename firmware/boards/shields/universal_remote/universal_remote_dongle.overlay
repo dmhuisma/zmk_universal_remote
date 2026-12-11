@@ -15,7 +15,7 @@
 
 / {
     // The remote's pointer input, already processed on the remote
-    // (universal_remote_common.dtsi), to the host.
+    // (universal_remote.overlay), to the host.
     touchpad_listener {
         compatible = "zmk,input-listener";
         device = <&touchpad_split>;

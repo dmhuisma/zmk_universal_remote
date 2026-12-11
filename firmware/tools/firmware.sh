@@ -3,7 +3,7 @@
 # this, with the variables below set at the top of that file; from a shell,
 # set them in the environment:
 #
-#   REMOTE_SHIELD=universal_remote DONGLE_MODE=y tools/firmware.sh build remote
+#   DONGLE_MODE=y tools/firmware.sh build remote
 #
 # Usage: firmware.sh build|flash remote|dongle|reset-remote|reset-dongle
 #        firmware.sh build all
@@ -12,12 +12,10 @@
 #   dongle        the USB dongle the remote connects through in dongle mode
 #   reset-remote  settings_reset for the remote, which clears its bonds
 #   reset-dongle  settings_reset for the dongle
-#   all           (build only) every remote revision both ways, the dongle and
-#                 both settings_resets, without USB logging
+#   all           (build only) the remote both ways, the dongle and both
+#                 settings_resets, without USB logging
 #
 # Variables:
-#   REMOTE_SHIELD  universal_remote (rev 1) or universal_remote_rev2
-#                  (default universal_remote_rev2)
 #   DONGLE_MODE    y: the remote connects to the host through the dongle
 #                  (the dongle-mode snippet); n: on its own (default n).
 #                  Flash reset-remote and reset-dongle before switching.
@@ -36,7 +34,6 @@ west="$root/.venv/bin/west"
 # venv's.
 export PATH="$root/.venv/bin:$PATH"
 
-REMOTE_SHIELD=${REMOTE_SHIELD:-universal_remote_rev2}
 DONGLE_MODE=${DONGLE_MODE:-n}
 USB_LOGGING=${USB_LOGGING:-n}
 
@@ -63,13 +60,6 @@ yes_no() { # name value
 
 yes_no DONGLE_MODE "$DONGLE_MODE"
 yes_no USB_LOGGING "$USB_LOGGING"
-case "$REMOTE_SHIELD" in
-universal_remote | universal_remote_rev[0-9]*) ;;
-*)
-    echo "error: REMOTE_SHIELD must be universal_remote or universal_remote_rev<n>, not '$REMOTE_SHIELD'" >&2
-    exit 2
-    ;;
-esac
 
 # Sets board, shield, dir (relative to zmk/app), snippets and uf2_board_id for
 # a target, with the given dongle mode and logging.
@@ -79,8 +69,8 @@ configure() { # target dongle_mode usb_logging
     case "$target" in
     remote)
         board=$REMOTE_BOARD
-        shield=$REMOTE_SHIELD
-        dir=build/$REMOTE_SHIELD
+        shield=universal_remote
+        dir=build/universal_remote
         uf2_board_id=$REMOTE_UF2_BOARD_ID
         if [ "$dongle_mode" = y ]; then
             snippets+=(dongle-mode)
@@ -146,10 +136,8 @@ case "$action" in
 build)
     "$root/tools/apply_patches.sh"
     if [ "$target" = all ]; then
-        for shield in universal_remote universal_remote_rev2; do
-            for mode in n y; do
-                REMOTE_SHIELD=$shield build remote "$mode" n
-            done
+        for mode in n y; do
+            build remote "$mode" n
         done
         build dongle n n
         build reset-remote n n

@@ -7,30 +7,20 @@ endif
 
 # The backlight driver behind the dimming (src/auto_brightness.c), built
 # whenever the devicetree has its node, since ZMK's backlight then drives it.
+# The screen brightness set on the More screen becomes the brightest the
+# screen gets: the ambient light sensor dims it as the room gets darker, while
+# the More screen's Auto toggle is on.
 config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
 	def_bool DT_HAS_UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_ENABLED
 	select LED
 	select PWM
+	select SENSOR
 
 if UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
+
 module = UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
 module-str = auto brightness
 source "subsys/logging/Kconfig.template.log_config"
-endif
-
-config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
-	bool "Dim the screen in dim light"
-	depends on UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_DRIVER
-	select SENSOR
-	help
-	  The screen brightness set on the More screen becomes the brightest the
-	  screen gets: an ambient light sensor dims it as the room gets darker
-	  (src/auto_brightness.c). Needs a universal-remote,auto-brightness
-	  devicetree node, so only revisions with the sensor (rev 2 on) can turn
-	  it on; their .conf does. With it off, that node drives the backlight at
-	  the set brightness and the More screen's Auto badge is hidden.
-
-if UNIVERSAL_REMOTE_AUTO_BRIGHTNESS
 
 config UNIVERSAL_REMOTE_AUTO_BRIGHTNESS_THREAD_STACK_SIZE
 	int "Auto brightness thread stack size"
@@ -99,16 +89,6 @@ config UNIVERSAL_REMOTE_BTHOME_OBSERVER_MAX_BYTES
 	  subscription keeps a value this size.
 
 endif
-
-# Charge icons in the status bar (src/ui_charge_status.c): on revisions with
-# their own charger, whose devicetree gives its status pin as
-# charge-done-gpios in zephyr,user (rev 2 on). The path is in a variable
-# because its comma would split the function's arguments.
-DT_PATH_ZEPHYR_USER := /zephyr,user
-
-config UNIVERSAL_REMOTE_CHARGE_STATUS
-	def_bool SHIELD_UNIVERSAL_REMOTE && $(dt_node_has_prop,$(DT_PATH_ZEPHYR_USER),charge-done-gpios)
-	select GPIO
 
 # Sleep. CONFIG_ZMK_SLEEP chooses between:
 #   y  deep sleep (src/sleep.c): System OFF after CONFIG_ZMK_IDLE_SLEEP_TIMEOUT.

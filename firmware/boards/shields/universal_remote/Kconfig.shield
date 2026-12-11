@@ -1,13 +1,7 @@
 # No whitespace after the comma or in your part name!
 
-# The remote, any revision. Rev 1 is the plain "universal_remote" shield; each
-# later revision is a shield of its own that selects this.
 config SHIELD_UNIVERSAL_REMOTE
     def_bool $(shields_list_contains,universal_remote)
-
-config SHIELD_UNIVERSAL_REMOTE_REV2
-    def_bool $(shields_list_contains,universal_remote_rev2)
-    select SHIELD_UNIVERSAL_REMOTE
 
 config SHIELD_UNIVERSAL_REMOTE_DONGLE
     def_bool $(shields_list_contains,universal_remote_dongle)

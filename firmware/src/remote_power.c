@@ -173,9 +173,7 @@ static const struct gpio_dt_spec *const display_pins[] = {
 };
 
 // The pins are disconnected rather than driven low: with VCC off, nothing
-// pulls them up. On rev 1, TP_RST is on P0.10, and the matrix holds its NFC
-// pad partner P0.09 high through sleep, which leaks current between the two
-// if P0.10 is driven low.
+// pulls them up.
 //
 // The display, SPI and touch drivers set these pins' direction only at init
 // (or, for light sleep, on power-up), so they stay released even if the LVGL

@@ -3,9 +3,9 @@
 // Every screen is built the same way, so there is one thing to learn:
 //
 //   - A thin status bar across the top: the screen's name on the left, the
-//     battery and the wireless link on the right. On revisions with their own
-//     charger (rev 2 on), a bolt or a full battery before the battery level
-//     shows while USB power is in: charging, or charged.
+//     battery and the wireless link on the right. A bolt or a full battery
+//     before the battery level shows while USB power is in: charging, or
+//     charged.
 //   - The screen's buttons in the middle. Every screen fits without
 //     scrolling, so nothing is ever hidden below the edge.
 //   - Navigation along the bottom, always in the same place under the thumb.
@@ -135,9 +135,7 @@
 // The charge icons, before the battery level: an amber bolt while charging
 // and a green full battery once charged, both hidden on battery.
 // src/ui_charge_status.c shows one of them (ui-charging-icons,
-// ui-charged-icons). Only with a charger whose status the remote can read,
-// which defines UI_CHARGE_STATUS (rev 2 on).
-#ifdef UI_CHARGE_STATUS
+// ui-charged-icons).
 #define UI_CHARGE_ICONS(name)                                                  \
     /* LV_SYMBOL_CHARGE */                                                     \
     name##_charging_icon: name##_charging_icon {                               \
@@ -154,9 +152,6 @@
         hidden;                                                                \
         styles = UI_STYLE(ui_status_charged_style);                            \
     };
-#else
-#define UI_CHARGE_ICONS(name)
-#endif
 
 // dt-lvgl has no top layer, so each screen carries its own copy of the status
 // bar. src/ui_status.c updates every copy's wireless icon (ui-wireless-icons),
@@ -490,52 +485,14 @@
 #define UI_STEPPER_HEIGHT 56
 #define UI_STEPPER_PADDING 5
 #define UI_STEPPER_KEY_SIZE (UI_STEPPER_HEIGHT - 2 * UI_STEPPER_PADDING)
-#define UI_STEPPER_BAR_WIDTH 52
-#define UI_STEPPER_BAR_HEIGHT 6
-
-// A full-width card with - and + keys at its ends, and between them a value
-// over a level bar. C code handles the keys and sets name_value's text and
-// name_bar's value (0-100).
-#define UI_STEPPER(name, stepper_row)                                          \
-    name {                                                                     \
-        compatible = "dt-lvgl-container";                                      \
-        UI_CELL(0, stepper_row, 2)                                             \
-        not-scrollable;                                                        \
-        styles = UI_STYLE(ui_stepper_style);                                   \
-                                                                               \
-        UI_STEPPER_KEY(name##_down, "left-mid", UI_ICON_MINUS)                 \
-                                                                               \
-        name##_value: name##_value {                                           \
-            compatible = "dt-lvgl-label";                                      \
-            text = "";                                                         \
-            align = "center";                                                  \
-            align-y = <(-6)>;                                                  \
-            styles = UI_STYLE(ui_large_text_style);                            \
-        };                                                                     \
-                                                                               \
-        name##_bar: name##_bar {                                               \
-            compatible = "dt-lvgl-bar";                                        \
-            width = <UI_STEPPER_BAR_WIDTH>;                                    \
-            height = <UI_STEPPER_BAR_HEIGHT>;                                  \
-            align = "center";                                                  \
-            align-y = <12>;                                                    \
-            min = <0>;                                                         \
-            max = <100>;                                                       \
-            value = <0>;                                                       \
-            styles = <&ui_level_track_style DT_LVGL_PART_MAIN DT_LVGL_STATE_DEFAULT>, \
-                     <&ui_level_fill_style DT_LVGL_PART_INDICATOR DT_LVGL_STATE_DEFAULT>; \
-        };                                                                     \
-                                                                               \
-        UI_STEPPER_KEY(name##_up, "right-mid", UI_ICON_PLUS)                   \
-    };
 
 // The space between a stepper's keys.
 #define UI_STEPPER_MIDDLE_WIDTH (UI_WIDTH - 2 * UI_GUTTER - 2 * UI_STEPPER_PADDING \
                                  - 2 * UI_STEPPER_KEY_SIZE)
 
-// A stepper whose middle also turns an automatic mode on and off, as the
-// screen brightness does on revisions with a light sensor: an AUTO badge
-// takes the level bar's place, lit while the mode is on. A tap anywhere
+// A full-width card with - and + keys at its ends, and between them a value
+// over an AUTO badge, lit while an automatic mode is on, as the screen
+// brightness has. A tap anywhere
 // between the keys toggles it; C code handles name_auto's clicks and sets
 // name_auto_badge checked to match, along with name_value's text.
 #define UI_AUTO_STEPPER(name, stepper_row)                                     \
@@ -577,10 +534,10 @@
     };
 
 // A full-width card with - and + keys at its ends and a value between them,
-// for a value that lives elsewhere, such as a thermostat's setpoint: no level
-// bar. The keys are named down and up, so they can keep the node names (and
-// BTHome button ids) of keys they replace. name_value starts as "--", the
-// default stale-text of a universal-remote,bthome-label.
+// for a value that lives elsewhere, such as a thermostat's setpoint. The
+// keys are named down and up, so they can keep the node names (and BTHome
+// button ids) of keys they replace. name_value starts as "--", the default
+// stale-text of a universal-remote,bthome-label.
 #define UI_VALUE_STEPPER(name, stepper_row, down, up)                          \
     name {                                                                     \
         compatible = "dt-lvgl-container";                                      \
@@ -734,7 +691,6 @@
         text-opa = <160>;
     };
 
-#ifdef UI_CHARGE_STATUS
     // UI_CHARGE_ICONS: amber while charging, green once charged.
     ui_status_charging_style: ui_status_charging_style {
         compatible = "dt-lvgl-style";
@@ -749,7 +705,6 @@
         text-font = <&ui_text_font>;
         text-color-hex = <UI_COLOR_GREEN>;
     };
-#endif
 
     // The area between the bars, with the page padding and gaps.
     ui_content_style: ui_content_style {
@@ -1083,23 +1038,6 @@
         radius = <UI_RADIUS_FULL>;
     };
 
-    ui_level_track_style: ui_level_track_style {
-        compatible = "dt-lvgl-style";
-        #dt-lvgl-style-cells = <2>;
-        bg-color-hex = <UI_COLOR_TRACK>;
-        bg-opa = <255>;
-        radius = <UI_RADIUS_FULL>;
-    };
-
-    ui_level_fill_style: ui_level_fill_style {
-        compatible = "dt-lvgl-style";
-        #dt-lvgl-style-cells = <2>;
-        bg-color-hex = <UI_COLOR_AMBER>;
-        bg-opa = <255>;
-        radius = <UI_RADIUS_FULL>;
-    };
-
-#ifdef UI_AUTO_BRIGHTNESS
     // The middle of UI_AUTO_STEPPER: invisible but for the theme's pressed
     // colour.
     ui_stepper_middle_style: ui_stepper_middle_style {
@@ -1114,7 +1052,7 @@
     };
 
     // UI_AUTO_STEPPER's AUTO badge: an outlined pill while off, and while on
-    // filled in the level bar's amber.
+    // filled in amber.
     ui_auto_badge_style: ui_auto_badge_style {
         compatible = "dt-lvgl-style";
         #dt-lvgl-style-cells = <2>;
@@ -1137,7 +1075,6 @@
         bg-opa = <255>;
         border-color-hex = <UI_COLOR_AMBER>;
     };
-#endif
 
     ui_theme: ui_theme {
         compatible = "dt-lvgl-theme";
@@ -1318,15 +1255,9 @@
                 UI_NAV_ROW(more_chester, 2, UI_ICON_ROBOT_VACUUM, green, "Chester", show_chester)
 
                 // The remote's own backlight, handled by src/brightness.c.
-                // With a light sensor (rev 2 on, which defines
-                // UI_AUTO_BRIGHTNESS), a tap between the keys turns auto
-                // brightness on and off, and the brightness set is the
-                // brightest the screen gets.
-#ifdef UI_AUTO_BRIGHTNESS
+                // A tap between the keys turns auto brightness on and off,
+                // and the brightness set is the brightest the screen gets.
                 UI_AUTO_STEPPER(brightness, 3)
-#else
-                UI_STEPPER(brightness, 3)
-#endif
             };
 
             UI_TAB_BAR(more, off, off, off, on)
@@ -1526,7 +1457,6 @@
                              &rosie_wireless_icon &chester_wireless_icon
                              &touchpad_wireless_icon>;
 
-#ifdef UI_CHARGE_STATUS
         // src/ui_charge_status.c shows each screen's copy of one of these
         // while USB power is in.
         ui-charging-icons = <&home_charging_icon &lights_charging_icon &tv_charging_icon
@@ -1537,7 +1467,6 @@
                             &more_charged_icon &climate_charged_icon
                             &rosie_charged_icon &chester_charged_icon
                             &touchpad_charged_icon>;
-#endif
     };
 };
 
