@@ -12,6 +12,10 @@
 // (universal_remote_ui.dtsi).
 #define UI_AUTO_BRIGHTNESS
 
+// The status bar gets the charging and charged icons
+// (universal_remote_ui.dtsi, src/ui_charge_status.c).
+#define UI_CHARGE_STATUS
+
 #include "universal_remote_common.dtsi"
 
 / {
@@ -85,6 +89,11 @@
 
         // IR receiver supply, on only while learning (src/ir_rx_enable.c)
         ir-power-gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>;
+
+        // CHG_STAT_SENSE: the MCP73831's STAT through a 5.1 kΩ / 10 kΩ
+        // divider, high once the charge is done, low while charging and on
+        // battery (src/ui_charge_status.c).
+        charge-done-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
     };
 };
 

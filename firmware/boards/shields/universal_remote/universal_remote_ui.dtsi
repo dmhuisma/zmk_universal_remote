@@ -3,7 +3,9 @@
 // Every screen is built the same way, so there is one thing to learn:
 //
 //   - A thin status bar across the top: the screen's name on the left, the
-//     battery and the wireless link on the right.
+//     battery and the wireless link on the right. On revisions with their own
+//     charger (rev 2 on), a bolt or a full battery before the battery level
+//     shows while USB power is in: charging, or charged.
 //   - The screen's buttons in the middle. Every screen fits without
 //     scrolling, so nothing is ever hidden below the edge.
 //   - Navigation along the bottom, always in the same place under the thumb.
@@ -125,10 +127,36 @@
 // Screen furniture
 // ---------------------------------------------------------------------------
 
+// The charge icons, before the battery level: an amber bolt while charging
+// and a green full battery once charged, both hidden on battery.
+// src/ui_charge_status.c shows one of them (ui-charging-icons,
+// ui-charged-icons). Only with a charger whose status the remote can read,
+// which defines UI_CHARGE_STATUS (rev 2 on).
+#ifdef UI_CHARGE_STATUS
+#define UI_CHARGE_ICONS(name)                                                  \
+    /* LV_SYMBOL_CHARGE */                                                     \
+    name##_charging_icon: name##_charging_icon {                               \
+        compatible = "dt-lvgl-label";                                          \
+        text = "\xef\x83\xa7";                                                 \
+        hidden;                                                                \
+        styles = UI_STYLE(ui_status_charging_style);                           \
+    };                                                                         \
+                                                                               \
+    /* LV_SYMBOL_BATTERY_FULL */                                               \
+    name##_charged_icon: name##_charged_icon {                                 \
+        compatible = "dt-lvgl-label";                                          \
+        text = "\xef\x89\x80";                                                 \
+        hidden;                                                                \
+        styles = UI_STYLE(ui_status_charged_style);                            \
+    };
+#else
+#define UI_CHARGE_ICONS(name)
+#endif
+
 // dt-lvgl has no top layer, so each screen carries its own copy of the status
-// bar. src/ui_status.c updates every copy's wireless icon (ui-wireless-icons)
-// and UI_BATTERY_STATUS every copy's battery level. The title takes the
-// space the battery and wireless icon leave.
+// bar. src/ui_status.c updates every copy's wireless icon (ui-wireless-icons),
+// src/ui_charge_status.c its charge icons, and UI_BATTERY_STATUS its battery
+// level. The title takes the space the icons and battery leave.
 #define UI_STATUS_BAR(name, title)                                             \
     name##_status_bar {                                                        \
         compatible = "dt-lvgl-container";                                      \
@@ -148,6 +176,8 @@
             flex-grow = <1>;                                                   \
             styles = UI_STYLE(ui_status_title_style);                          \
         };                                                                     \
+                                                                               \
+        UI_CHARGE_ICONS(name)                                                  \
                                                                                \
         name##_battery_label: name##_battery_label {                           \
             compatible = "dt-lvgl-label";                                      \
@@ -698,6 +728,23 @@
         text-color-hex = <UI_COLOR_TEXT_TERTIARY>;
         text-opa = <160>;
     };
+
+#ifdef UI_CHARGE_STATUS
+    // UI_CHARGE_ICONS: amber while charging, green once charged.
+    ui_status_charging_style: ui_status_charging_style {
+        compatible = "dt-lvgl-style";
+        #dt-lvgl-style-cells = <2>;
+        text-font = <&ui_text_font>;
+        text-color-hex = <UI_COLOR_AMBER>;
+    };
+
+    ui_status_charged_style: ui_status_charged_style {
+        compatible = "dt-lvgl-style";
+        #dt-lvgl-style-cells = <2>;
+        text-font = <&ui_text_font>;
+        text-color-hex = <UI_COLOR_GREEN>;
+    };
+#endif
 
     // The area between the bars, with the page padding and gaps.
     ui_content_style: ui_content_style {
@@ -1472,6 +1519,19 @@
                              &more_wireless_icon &climate_wireless_icon
                              &rosie_wireless_icon &chester_wireless_icon
                              &touchpad_wireless_icon>;
+
+#ifdef UI_CHARGE_STATUS
+        // src/ui_charge_status.c shows each screen's copy of one of these
+        // while USB power is in.
+        ui-charging-icons = <&home_charging_icon &lights_charging_icon &tv_charging_icon
+                             &more_charging_icon &climate_charging_icon
+                             &rosie_charging_icon &chester_charging_icon
+                             &touchpad_charging_icon>;
+        ui-charged-icons = <&home_charged_icon &lights_charged_icon &tv_charged_icon
+                            &more_charged_icon &climate_charged_icon
+                            &rosie_charged_icon &chester_charged_icon
+                            &touchpad_charged_icon>;
+#endif
     };
 };
 

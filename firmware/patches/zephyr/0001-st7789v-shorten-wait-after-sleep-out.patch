@@ -25,11 +25,11 @@ index 084d48a3e..7f9ee8d35 100644
  
 -	k_sleep(K_MSEC(120));
 +	/*
-+	 * Other commands may follow Sleep Out after 5 ms. Sleep In may only
-+	 * follow it after 120 ms, which st7789v_pm_action() waits out.
++	 * Commands may follow Sleep Out after 5 ms; 30 ms leaves a slow panel
++	 * margin. Sleep In waits out 120 ms (st7789v_pm_action()).
 +	 */
 +	data->sleep_out_time = k_uptime_get();
-+	k_sleep(K_MSEC(5));
++	k_sleep(K_MSEC(30));
  	return ret;
  }
  

@@ -100,6 +100,16 @@ config UNIVERSAL_REMOTE_BTHOME_OBSERVER_MAX_BYTES
 
 endif
 
+# Charge icons in the status bar (src/ui_charge_status.c): on revisions with
+# their own charger, whose devicetree gives its status pin as
+# charge-done-gpios in zephyr,user (rev 2 on). The path is in a variable
+# because its comma would split the function's arguments.
+DT_PATH_ZEPHYR_USER := /zephyr,user
+
+config UNIVERSAL_REMOTE_CHARGE_STATUS
+	def_bool SHIELD_UNIVERSAL_REMOTE && $(dt_node_has_prop,$(DT_PATH_ZEPHYR_USER),charge-done-gpios)
+	select GPIO
+
 # Sleep. CONFIG_ZMK_SLEEP chooses between:
 #   y  deep sleep (src/sleep.c): System OFF after CONFIG_ZMK_IDLE_SLEEP_TIMEOUT.
 #      Lowest current; waking is a reboot and a BLE reconnect, so the key
