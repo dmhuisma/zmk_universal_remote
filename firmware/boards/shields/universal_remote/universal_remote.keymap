@@ -14,20 +14,23 @@
 #define IR_SOUNDBAR_VOL_UP      0xc03f
 #define IR_SOUNDBAR_VOL_DN      0x40bf
 
-#define IR_KEY(key, label, customer, data)                                     \
-    ZMK_MACRO(key,                                                             \
-        display-name = label;                                                  \
-        wait-ms = <0>;                                                         \
-        tap-ms = <0>;                                                          \
-        bindings = <&ir_tx customer data>;                                     \
-    )
+// IR keys run on the remote itself (src/remote_keys.c), not through the
+// keymap, so in dongle mode they work without the dongle connected. The
+// keymap binds &none at their positions: not &trans on every layer, which
+// would stop the press before it reaches the remote's listener.
+#define IR_KEY(node, pos, cust, code)                                          \
+    node {                                                                     \
+        compatible = "universal-remote,remote-key";                            \
+        key-position = <pos>;                                                  \
+        bindings = <&ir_tx cust code>;                                         \
+    };
 
 / {
-    macros {
-        IR_KEY(ir_power, "IR Power", IR_TV_CUSTOMER, IR_TV_POWER)
-        IR_KEY(ir_source, "IR Source", IR_TV_CUSTOMER, IR_TV_SOURCE)
-        IR_KEY(ir_vol_up, "IR Vol Up", IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_UP)
-        IR_KEY(ir_vol_dn, "IR Vol Down", IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_DN)
+    remote_keys {
+        IR_KEY(ir_power, KEY_IR_POWER, IR_TV_CUSTOMER, IR_TV_POWER)
+        IR_KEY(ir_source, KEY_TV_INPUT, IR_TV_CUSTOMER, IR_TV_SOURCE)
+        IR_KEY(ir_vol_up, KEY_IR_VOL_UP, IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_UP)
+        IR_KEY(ir_vol_dn, KEY_IR_VOL_DOWN, IR_SOUNDBAR_CUSTOMER, IR_SOUNDBAR_VOL_DN)
     };
 
     keymap {
@@ -38,13 +41,14 @@
                                 &kp UP
                 &kp LEFT        &kp ENTER       &kp RIGHT
                                 &kp DOWN
-                &kp ESCAPE                      &ir_vol_up
-                &kp LG(M)                       &ir_vol_dn
-                &kp LMETA                       &ir_power
+                // &none: KEY_IR_VOL_UP, KEY_IR_VOL_DOWN, KEY_IR_POWER
+                &kp ESCAPE                      &none
+                &kp LG(M)                       &none
+                &kp LMETA                       &none
                 // KEY_TOUCHPAD_SCREEN: held while the Touchpad screen is shown
                 &mo LAYER_MOUSE
-                // KEY_TV_INPUT: the TV screen's Input tile
-                &ir_source
+                // KEY_TV_INPUT: the TV screen's Input tile, an IR key
+                &none
             >;
         };
 

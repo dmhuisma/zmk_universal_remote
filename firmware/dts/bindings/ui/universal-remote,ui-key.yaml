@@ -1,7 +1,7 @@
 description: |
   Taps a key position when a dt-lvgl button is clicked (src/ui_keys.c), so a
   touchscreen button sends whatever universal_remote.keymap binds at that
-  position, such as an IR code. The position is a matrix cell with no switch
+  position, such as an IR code (a universal-remote,remote-key node). The position is a matrix cell with no switch
   (universal_remote_layers.h). Leave the button out of bthome-buttons, or a
   click does both.
 

@@ -16,9 +16,9 @@
 #define UI_ICON_MOUSE "\xee\x80\x8a" // mdi:mouse
 #define UI_ICON_VIDEO_INPUT_HDMI "\xee\x80\x8b" // mdi:video-input-hdmi
 #define UI_ICON_VOLUME_OFF "\xee\x80\x8c" // mdi:volume-off
-#define UI_ICON_REWIND "\xee\x80\x8d" // mdi:rewind
+#define UI_ICON_SKIP_PREVIOUS "\xee\x80\x8d" // mdi:skip-previous
 #define UI_ICON_PLAY_PAUSE "\xee\x80\x8e" // mdi:play-pause
-#define UI_ICON_FAST_FORWARD "\xee\x80\x8f" // mdi:fast-forward
+#define UI_ICON_SKIP_NEXT "\xee\x80\x8f" // mdi:skip-next
 #define UI_ICON_PLAY_BOX_MULTIPLE "\xee\x80\x90" // mdi:play-box-multiple
 #define UI_ICON_YOUTUBE "\xee\x80\x91" // mdi:youtube
 #define UI_ICON_THERMOSTAT "\xee\x80\x92" // mdi:thermostat

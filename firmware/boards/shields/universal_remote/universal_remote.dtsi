@@ -40,9 +40,11 @@
     };
 
     behaviors {
-        // Sends on the remote's IR LEDs. On the dongle, which has none, ZMK
-        // passes it back to the remote that pressed the key (the patch in
-        // patches/zmk-ir/).
+        // Sends on the remote's IR LEDs. The remote runs it itself, for the
+        // universal-remote,remote-key nodes in universal_remote.keymap
+        // (src/remote_keys.c), so it works without the dongle. Should a
+        // keymap binding on the dongle use it, ZMK passes it back to the
+        // remote that pressed the key (the patch in patches/zmk-ir/).
         ir_tx: ir_tx {
             compatible = "zmk,behavior-ir-tx";
             #binding-cells = <2>;

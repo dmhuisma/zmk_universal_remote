@@ -15,12 +15,12 @@ LOG_MODULE_REGISTER(ui_keys, CONFIG_ZMK_LOG_LEVEL);
 
 // Some touchscreen buttons press a key position instead of being sent over
 // BTHome: a click on the button of a universal-remote,ui-key node
-// (universal_remote_ui.dtsi) taps its key-position, and
-// universal_remote.keymap binds what that sends, such as an IR code. The
-// positions are matrix cells with no switch (universal_remote_layers.h). A
-// key press reaches the keymap wherever it runs: on the remote, or on the
-// dongle in dongle mode, where the keymap's IR behavior is passed back to the
-// remote to send.
+// (universal_remote_ui.dtsi) taps its key-position, which sends what is bound
+// there. The positions are matrix cells with no switch
+// (universal_remote_layers.h). A key press reaches the keymap wherever it
+// runs: on the remote, or on the dongle in dongle mode. An IR code is bound
+// by a universal-remote,remote-key node instead, which sends it from the
+// remote itself (src/remote_keys.c), with or without the dongle.
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 

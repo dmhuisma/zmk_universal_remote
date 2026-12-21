@@ -37,9 +37,9 @@ ICONS=(
     mouse
     video-input-hdmi
     volume-off
-    rewind
+    skip-previous
     play-pause
-    fast-forward
+    skip-next
     play-box-multiple
     youtube
     # More, and the arrows on rows that open another screen

@@ -1,0 +1,26 @@
+description: |
+  Runs a binding on the remote itself when a key position is pressed
+  (src/remote_keys.c), rather than through the keymap. In dongle mode the
+  keymap runs on the dongle, so this is how a key such as an IR code works
+  without the dongle connected. Bind &none at the position in the keymap:
+  the press still reaches the keymap, and &none passes it on. The binding
+  must be a behavior the remote builds, such as &ir_tx.
+
+    ir_power_key {
+        compatible = "universal-remote,remote-key";
+        key-position = <KEY_IR_POWER>;
+        bindings = <&ir_tx IR_TV_CUSTOMER IR_TV_POWER>;
+    };
+
+compatible: "universal-remote,remote-key"
+
+properties:
+  key-position:
+    type: int
+    required: true
+    description: The key position, a KEY_* from universal_remote_layers.h.
+
+  bindings:
+    type: phandle-array
+    required: true
+    description: The one binding to run, as in a keymap.
